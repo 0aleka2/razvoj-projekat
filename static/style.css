@@ -1,0 +1,14 @@
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background-color: #f4f6f5;
+    color: #17312a;
+}
+
+main {
+    max-width: 760px;
+    margin: 48px auto;
+    padding: 24px;
+    background-color: #ffffff;
+    border-radius: 8px;
+}
