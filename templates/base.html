@@ -8,6 +8,23 @@
 </head>
 <body>
     <main>
+        <nav>
+            <a href="{{ url_for('index') }}">Početna</a>
+            {% if session.get('korisnik_id') %}
+                <span>{{ session.get('ime') }}</span>
+                <a href="{{ url_for('logout') }}">Odjava</a>
+            {% else %}
+                <a href="{{ url_for('login') }}">Prijavljivanje</a>
+                <a href="{{ url_for('register') }}">Registracija</a>
+            {% endif %}
+        </nav>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <p class="{{ category }}">{{ message }}</p>
+            {% endfor %}
+        {% endwith %}
+
         {% block content %}{% endblock %}
     </main>
 </body>

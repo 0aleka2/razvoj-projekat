@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Registracija člana</h1>
+
+<form method="post">
+    <label for="ime">Ime</label>
+    <input id="ime" name="ime" type="text" required>
+
+    <label for="prezime">Prezime</label>
+    <input id="prezime" name="prezime" type="text" required>
+
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" required>
+
+    <label for="lozinka">Lozinka</label>
+    <input id="lozinka" name="lozinka" type="password" required>
+
+    <button type="submit">Registruj se</button>
+</form>
+{% endblock %}

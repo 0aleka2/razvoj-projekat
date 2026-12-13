@@ -1,11 +1,20 @@
+import os
+import re
+import secrets
+from functools import wraps
+
 from flask import Flask, render_template
+from flask import flash, redirect, request, session, url_for
 from sqlalchemy import event
+from sqlalchemy.exc import IntegrityError
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from models import (
     Status_izleta,
     Status_prijave,
     Status_ref,
     Status_uplate,
+    Korisnik,
     Uloga,
     db,
 )
@@ -14,6 +23,7 @@ from models import (
 app = Flask(__name__)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///planinarsko_drustvo.db"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
 db.init_app(app)
 
@@ -60,9 +70,128 @@ def seed_initial_data():
     db.session.commit()
 
 
+def is_valid_email(email):
+    pattern = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+    return re.match(pattern, email) is not None
+
+
+def role_required(role):
+    def decorator(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            if session.get("korisnik_id") is None:
+                flash("Morate se prijaviti.", "error")
+                return redirect(url_for("login"))
+
+            if session.get("uloga") != role:
+                return render_template("access_denied.html"), 403
+
+            return view(*args, **kwargs)
+
+        return wrapped
+
+    return decorator
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/registracija", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        ime = request.form.get("ime", "").strip()
+        prezime = request.form.get("prezime", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        lozinka = request.form.get("lozinka", "")
+
+        if not ime or not prezime or not email or not lozinka:
+            flash("Sva polja su obavezna.", "error")
+        elif not is_valid_email(email):
+            flash("Unesite ispravnu email adresu.", "error")
+        elif Korisnik.query.filter_by(email=email).first() is not None:
+            flash("Email adresa je već registrovana.", "error")
+        else:
+            uloga_clan = Uloga.query.filter_by(naziv_uloge="Član").first()
+
+            if uloga_clan is None:
+                flash("Uloga Član nije dostupna.", "error")
+            else:
+                korisnik = Korisnik(
+                    ime=ime,
+                    prezime=prezime,
+                    email=email,
+                    lozinka=generate_password_hash(lozinka),
+                    uloga=uloga_clan,
+                )
+                db.session.add(korisnik)
+
+                try:
+                    db.session.commit()
+                except IntegrityError:
+                    db.session.rollback()
+                    flash("Email adresa je već registrovana.", "error")
+                else:
+                    flash("Registracija je uspešna. Sada se možete prijaviti.", "success")
+                    return redirect(url_for("login"))
+
+    return render_template("register.html")
+
+
+@app.route("/prijavljivanje", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        lozinka = request.form.get("lozinka", "")
+
+        if not email or not lozinka:
+            flash("Unesite email adresu i lozinku.", "error")
+        elif not is_valid_email(email):
+            flash("Unesite ispravnu email adresu.", "error")
+        else:
+            korisnik = Korisnik.query.filter_by(email=email).first()
+
+            if (
+                korisnik is None
+                or not check_password_hash(korisnik.lozinka, lozinka)
+            ):
+                flash("Neispravna email adresa ili lozinka.", "error")
+            else:
+                session.clear()
+                session["korisnik_id"] = korisnik.id_korisnika
+                session["ime"] = korisnik.ime
+                session["uloga"] = korisnik.uloga.naziv_uloge
+
+                if korisnik.uloga.naziv_uloge == "Član":
+                    return redirect(url_for("clan"))
+
+                if korisnik.uloga.naziv_uloge == "Organizator":
+                    return redirect(url_for("organizator"))
+
+                session.clear()
+                flash("Korisnik nema podržanu ulogu.", "error")
+
+    return render_template("login.html")
+
+
+@app.route("/odjavljivanje")
+def logout():
+    session.clear()
+    flash("Uspešno ste se odjavili.", "success")
+    return redirect(url_for("login"))
+
+
+@app.route("/clan")
+@role_required("Član")
+def clan():
+    return render_template("clan.html")
+
+
+@app.route("/organizator")
+@role_required("Organizator")
+def organizator():
+    return render_template("organizator.html")
 
 
 with app.app_context():
