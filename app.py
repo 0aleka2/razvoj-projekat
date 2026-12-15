@@ -27,6 +27,9 @@ app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
 db.init_app(app)
 
+DEMO_ORGANIZER_EMAIL = "organizator@gmail.com"
+DEMO_ORGANIZER_PASSWORD = "admin123"
+
 
 def enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
     cursor = dbapi_connection.cursor()
@@ -67,6 +70,41 @@ def seed_initial_data():
             if existing is None:
                 db.session.add(model(**{column_name: name}))
 
+    db.session.commit()
+
+
+def seed_demo_organizer():
+    existing_demo_user = Korisnik.query.filter_by(
+        email=DEMO_ORGANIZER_EMAIL
+    ).first()
+
+    if existing_demo_user is not None:
+        return
+
+    existing_organizer = (
+        db.session.query(Korisnik)
+        .join(Uloga)
+        .filter(Uloga.naziv_uloge == "Organizator")
+        .first()
+    )
+
+    if existing_organizer is not None:
+        return
+
+    organizer_role = Uloga.query.filter_by(naziv_uloge="Organizator").first()
+
+    if organizer_role is None:
+        raise RuntimeError("Uloga Organizator nije dostupna.")
+
+    db.session.add(
+        Korisnik(
+            ime="Demonstracioni",
+            prezime="Organizator",
+            email=DEMO_ORGANIZER_EMAIL,
+            lozinka=generate_password_hash(DEMO_ORGANIZER_PASSWORD),
+            uloga=organizer_role,
+        )
+    )
     db.session.commit()
 
 
@@ -198,6 +236,7 @@ with app.app_context():
     event.listen(db.engine, "connect", enable_sqlite_foreign_keys)
     db.create_all()
     seed_initial_data()
+    seed_demo_organizer()
 
 
 if __name__ == "__main__":
