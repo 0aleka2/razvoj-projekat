@@ -4,6 +4,7 @@ from flask_sqlalchemy import SQLAlchemy
 db = SQLAlchemy()
 
 
+# Uloge korisnika i podaci za prijavljivanje
 class Uloga(db.Model):
     __tablename__ = "Uloga"
 
@@ -31,6 +32,7 @@ class Korisnik(db.Model):
     prijave = db.relationship("Prijava", back_populates="korisnik")
 
 
+# Statusi izleta i podaci o planiranim izletima
 class Status_izleta(db.Model):
     __tablename__ = "Status_izleta"
 
@@ -99,6 +101,7 @@ class Vodic_izlet(db.Model):
     )
 
 
+# Status prijave i veza prijave sa podnosiocem, izletom i učesnicima
 class Status_prijave(db.Model):
     __tablename__ = "Status_prijave"
 
@@ -175,6 +178,7 @@ class Prijava_ucesnik(db.Model):
     )
 
 
+# Statusi uplate i evidencija simuliranih uplata
 class Status_uplate(db.Model):
     __tablename__ = "Status_uplate"
 

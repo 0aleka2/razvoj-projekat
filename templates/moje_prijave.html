@@ -3,6 +3,7 @@
 {% block content %}
 <h1>Moje prijave</h1>
 
+<!-- Lista sadrži isključivo prijave koje pripadaju prijavljenom članu -->
 {% for prijava in prijave %}
 <article>
     <h2>{{ prijava.izlet.naziv }}</h2>
@@ -25,6 +26,16 @@
     <p>Ukupno za plaćanje:
         {{ "%.2f"|format(prijava.izlet.cena * prijava.broj_ucesnika) }} din
     </p>
+
+    <!-- Plaćanje je dostupno samo za prijavu na čekanju na objavljenom izletu -->
+    {% if prijava.status_prijave.naziv_statusa == "Na čekanju plaćanja"
+          and prijava.izlet.status_izleta.naziv_statusa == "Objavljen" %}
+    <p>
+        <a href="{{ url_for('clan_prijava_placanje', id=prijava.id_prijave) }}">
+            Plati
+        </a>
+    </p>
+    {% endif %}
 </article>
 {% else %}
 <p>Još nemate prijava na izlete.</p>

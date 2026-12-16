@@ -8,7 +8,7 @@ from functools import wraps
 from flask import Flask, abort, render_template
 from flask import flash, redirect, request, session, url_for
 from flask_wtf.csrf import CSRFProtect
-from sqlalchemy import event, func
+from sqlalchemy import event, func, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -21,11 +21,13 @@ from models import (
     Status_ref,
     Status_uplate,
     Uloga,
+    Uplata,
     Ucesnik,
     db,
 )
 
 
+# Povezivanje Flask aplikacije sa SQLite bazom i CSRF zaštitom
 app = Flask(__name__)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///planinarsko_drustvo.db"
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
@@ -38,12 +40,14 @@ DEMO_ORGANIZER_EMAIL = "organizator@gmail.com"
 DEMO_ORGANIZER_PASSWORD = "admin123"
 
 
+# Uključivanje provere stranih ključeva za svaku SQLite konekciju
 def enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
 
 
+# Automatsko kreiranje početnih uloga i statusa
 def seed_initial_data():
     initial_data = (
         (Uloga, "naziv_uloge", ("Član", "Organizator")),
@@ -80,6 +84,7 @@ def seed_initial_data():
     db.session.commit()
 
 
+# Kreiranje demonstracionog organizatora samo kada ga još nema
 def seed_demo_organizer():
     existing_demo_user = Korisnik.query.filter_by(
         email=DEMO_ORGANIZER_EMAIL
@@ -115,11 +120,13 @@ def seed_demo_organizer():
     db.session.commit()
 
 
+# Provera osnovnog formata email adrese
 def is_valid_email(email):
     pattern = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
     return re.match(pattern, email) is not None
 
 
+# Preuzimanje postojećeg statusa po nazivu
 def get_status(naziv_statusa):
     statement = db.select(Status_izleta).where(
         Status_izleta.naziv_statusa == naziv_statusa
@@ -132,6 +139,7 @@ def get_status(naziv_statusa):
     return status
 
 
+# Sabiranje učesnika samo iz potvrđenih prijava
 def potvrden_broj_ucesnika(id_izleta):
     statement = (
         db.select(func.coalesce(func.sum(Prijava.broj_ucesnika), 0))
@@ -144,11 +152,13 @@ def potvrden_broj_ucesnika(id_izleta):
     return db.session.scalar(statement)
 
 
+# Dinamičko izračunavanje broja slobodnih mesta
 def slobodna_mesta(izlet):
     zauzeta_mesta = potvrden_broj_ucesnika(izlet.id_izleta)
     return max(0, izlet.kapacitet - zauzeta_mesta)
 
 
+# Provera ispravnosti podataka iz forme izleta
 def validate_izlet_form(form_data):
     fields = (
         "naziv",
@@ -206,6 +216,7 @@ def validate_izlet_form(form_data):
     return values, errors, parsed_date, parsed_cena, parsed_kapacitet
 
 
+# Priprema postojećih vrednosti za formu izmene
 def izlet_form_data(izlet):
     return {
         "naziv": izlet.naziv,
@@ -218,30 +229,58 @@ def izlet_form_data(izlet):
     }
 
 
+# Promena statusa samo kada je dozvoljen prelaz
 def change_izlet_status(id, target_status, allowed_status):
-    izlet = db.get_or_404(Izlet, id)
-    current_status = izlet.status_izleta.naziv_statusa
-
-    if current_status != allowed_status:
-        flash("Promena statusa nije dozvoljena.", "error")
-        return redirect(
-            url_for("admin_izlet_detalji", id=id),
-            code=303,
-        )
-
-    izlet.status_izleta = get_status(target_status)
-
     try:
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        flash("Status izleta nije promenjen.", "error")
-    else:
-        flash(f"Izlet je promenjen u status „{target_status}”.", "success")
+        # Zaključavanje SQLite pisanja usklađuje otkazivanje sa plaćanjem
+        db.session.execute(text("BEGIN IMMEDIATE"))
+        izlet = db.get_or_404(Izlet, id)
+        current_status = izlet.status_izleta.naziv_statusa
 
+        if current_status != allowed_status:
+            db.session.rollback()
+            flash("Promena statusa nije dozvoljena.", "error")
+            return redirect(
+                url_for("admin_izlet_detalji", id=id),
+                code=303,
+            )
+
+        novi_status = get_status(target_status)
+
+        if target_status == "Otkazan":
+            status_prijave_otkazana = db.session.scalars(
+                db.select(Status_prijave).where(
+                    Status_prijave.naziv_statusa == "Otkazan"
+                )
+            ).first()
+
+            if status_prijave_otkazana is None:
+                db.session.rollback()
+                abort(500)
+
+            # Otkazivanje izleta i svih aktivnih prijava čuva se zajedno
+            prijave = db.session.scalars(
+                db.select(Prijava).where(
+                    Prijava.id_izleta == id,
+                    Prijava.id_statusa_prijave
+                    != status_prijave_otkazana.id_statusa_prijave,
+                )
+            ).all()
+            for prijava in prijave:
+                prijava.status_prijave = status_prijave_otkazana
+                prijava.datum_otkazivanja = date.today()
+
+        izlet.status_izleta = novi_status
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+
+    flash(f"Izlet je promenjen u status „{target_status}”.", "success")
     return redirect(url_for("admin_izlet_detalji", id=id), code=303)
 
 
+# Provera identiteta u sesiji i dozvoljene korisničke uloge
 def role_required(role):
     def decorator(view):
         @wraps(view)
@@ -268,6 +307,7 @@ def index():
 @app.route("/registracija", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
+        # Validacija podataka prilikom registracije korisnika
         ime = request.form.get("ime", "").strip()
         prezime = request.form.get("prezime", "").strip()
         email = request.form.get("email", "").strip().lower()
@@ -277,6 +317,7 @@ def register():
             flash("Sva polja su obavezna.", "error")
         elif not is_valid_email(email):
             flash("Unesite ispravnu email adresu.", "error")
+        # Provera da li je email već registrovan
         elif Korisnik.query.filter_by(email=email).first() is not None:
             flash("Email adresa je već registrovana.", "error")
         else:
@@ -285,6 +326,7 @@ def register():
             if uloga_clan is None:
                 flash("Uloga Član nije dostupna.", "error")
             else:
+                # Hashovanje lozinke pre upisa korisnika u bazu
                 korisnik = Korisnik(
                     ime=ime,
                     prezime=prezime,
@@ -309,6 +351,7 @@ def register():
 @app.route("/prijavljivanje", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
+        # Provera korisničkih podataka pre kreiranja sesije
         email = request.form.get("email", "").strip().lower()
         lozinka = request.form.get("lozinka", "")
 
@@ -319,6 +362,7 @@ def login():
         else:
             korisnik = Korisnik.query.filter_by(email=email).first()
 
+            # Provera hashirane lozinke pre uspostavljanja sesije
             if (
                 korisnik is None
                 or not check_password_hash(korisnik.lozinka, lozinka)
@@ -344,6 +388,7 @@ def login():
 
 @app.route("/odjavljivanje")
 def logout():
+    # Uklanjanje podataka o korisniku iz sesije
     session.clear()
     flash("Uspešno ste se odjavili.", "success")
     return redirect(url_for("login"))
@@ -364,6 +409,7 @@ def organizator():
 @app.route("/organizator/izleti")
 @role_required("Organizator")
 def admin_izleti():
+    # Filtriranje i sortiranje izleta u organizatorskom prikazu
     status_filter = request.args.get("status", "")
     sort = request.args.get("sort", "asc")
 
@@ -422,6 +468,7 @@ def admin_izlet_novi():
         ) = validate_izlet_form(form_data)
 
         if not errors:
+            # Novi izlet se uvek čuva sa statusom „U pripremi”
             izlet = Izlet(
                 naziv=values["naziv"],
                 opis=values["opis"],
@@ -459,6 +506,7 @@ def admin_izlet_novi():
 @app.route("/organizator/izleti/<int:id>")
 @role_required("Organizator")
 def admin_izlet_detalji(id):
+    # Prikaz detalja izleta iz organizatorskog dela aplikacije
     izlet = db.get_or_404(Izlet, id)
     return render_template(
         "izlet_detalji.html",
@@ -488,6 +536,7 @@ def admin_izlet_izmena(id):
             parsed_kapacitet,
         ) = validate_izlet_form(form_data)
 
+        # Cena ostaje nepromenjena nakon objavljivanja izleta
         if (
             not errors
             and price_locked
@@ -497,6 +546,7 @@ def admin_izlet_izmena(id):
                 "Cena se ne može menjati nakon objavljivanja izleta."
             )
 
+        # Kapacitet ne može pasti ispod broja potvrđenih učesnika
         if (
             not errors
             and parsed_kapacitet < potvrden_broj_ucesnika(izlet.id_izleta)
@@ -545,6 +595,7 @@ def admin_izlet_izmena(id):
 )
 @role_required("Organizator")
 def admin_izlet_brisanje(id):
+    # Brisanje je dozvoljeno samo za izlet u pripremi bez prijava
     izlet = db.get_or_404(Izlet, id)
     current_status = izlet.status_izleta.naziv_statusa
 
@@ -600,6 +651,7 @@ def admin_izlet_brisanje(id):
 )
 @role_required("Organizator")
 def admin_izlet_objavi(id):
+    # Objavljivanje je dozvoljeno samo za izlet u pripremi
     return change_izlet_status(id, "Objavljen", "U pripremi")
 
 
@@ -609,6 +661,7 @@ def admin_izlet_objavi(id):
 )
 @role_required("Organizator")
 def admin_izlet_otkazi(id):
+    # Otkazivanje je dozvoljeno samo za objavljen izlet
     return change_izlet_status(id, "Otkazan", "Objavljen")
 
 
@@ -618,12 +671,14 @@ def admin_izlet_otkazi(id):
 )
 @role_required("Organizator")
 def admin_izlet_realizuj(id):
+    # Realizacija je dozvoljena samo za objavljen izlet
     return change_izlet_status(id, "Realizovan", "Objavljen")
 
 
 @app.route("/izleti")
 @role_required("Član")
 def clan_izleti():
+    # Preuzimanje objavljenih izleta dostupnih članovima
     statement = (
         db.select(Izlet)
         .join(Status_izleta)
@@ -647,6 +702,7 @@ def clan_izleti():
 @app.route("/izleti/<int:id>")
 @role_required("Član")
 def clan_izlet_detalji(id):
+    # Članima su dostupni samo detalji objavljenih izleta
     izlet = db.get_or_404(Izlet, id)
 
     if izlet.status_izleta.naziv_statusa != "Objavljen":
@@ -666,6 +722,7 @@ def clan_izlet_detalji(id):
 )
 @role_required("Član")
 def clan_izlet_prijava(id):
+    # Kreiranje grupne prijave uz proveru stanja i kapaciteta izleta
     izlet = db.get_or_404(Izlet, id)
 
     if izlet.status_izleta.naziv_statusa != "Objavljen":
@@ -774,7 +831,7 @@ def clan_izlet_prijava(id):
                 if korisnik.id_uloge != uloga_clan.id_uloge:
                     abort(403)
 
-                # Check once more before adding the pending reservation.
+                # Ponovna provera mesta neposredno pre čuvanja prijave
                 trenutno_slobodna_mesta = slobodna_mesta(izlet)
                 if participant_count > trenutno_slobodna_mesta:
                     errors.append(
@@ -791,6 +848,7 @@ def clan_izlet_prijava(id):
                     if status_prijave is None:
                         abort(500)
 
+                    # Kreiranje grupne prijave i povezivanje učesnika
                     prijava = Prijava(
                         korisnik=korisnik,
                         izlet=izlet,
@@ -854,6 +912,7 @@ def clan_izlet_prijava(id):
 @app.route("/moje-prijave")
 @role_required("Član")
 def clan_moje_prijave():
+    # Član može da pregleda samo prijave koje je sam podneo
     korisnik_id = session.get("korisnik_id")
     statement = (
         db.select(Prijava)
@@ -864,6 +923,153 @@ def clan_moje_prijave():
     prijave = db.session.scalars(statement).all()
 
     return render_template("moje_prijave.html", prijave=prijave)
+
+
+# Provera da li je za prijavu već evidentirana uspešna uplata
+def prijava_ima_uspesnu_uplatu(id_prijave):
+    statement = (
+        db.select(Uplata.id_uplate)
+        .join(Status_uplate)
+        .where(
+            Uplata.id_prijave == id_prijave,
+            Status_uplate.naziv_statusa == "Uspešna",
+        )
+    )
+    return db.session.scalar(statement) is not None
+
+
+@app.route(
+    "/moje-prijave/<int:id>/placanje",
+    methods=["GET", "POST"],
+)
+@role_required("Član")
+def clan_prijava_placanje(id):
+    if request.method == "POST":
+        try:
+            # Serijalizacija SQLite pisanja pre provere statusa i mesta
+            db.session.execute(text("BEGIN IMMEDIATE"))
+
+            statement = db.select(Prijava).where(
+                Prijava.id_prijave == id,
+                Prijava.id_korisnika == session.get("korisnik_id"),
+            )
+            prijava = db.session.scalars(statement).first()
+
+            if prijava is None:
+                db.session.rollback()
+                abort(404)
+
+            # Otkazan ili završen izlet ne može dobiti novu uplatu
+            if prijava.izlet.status_izleta.naziv_statusa != "Objavljen":
+                db.session.rollback()
+                flash(
+                    "Plaćanje je moguće samo za objavljen izlet.",
+                    "error",
+                )
+                return redirect(url_for("clan_moje_prijave"), code=303)
+
+            # Dozvoljeno je platiti samo prijavu na čekanju, i to jednom
+            if (
+                prijava.status_prijave.naziv_statusa
+                != "Na čekanju plaćanja"
+                or prijava_ima_uspesnu_uplatu(id)
+            ):
+                db.session.rollback()
+                flash("Ova prijava više ne može da se plati.", "error")
+                return redirect(url_for("clan_moje_prijave"), code=303)
+
+            # Ponovna provera kapaciteta dok je transakcija zaključana
+            mesta = slobodna_mesta(prijava.izlet)
+            if prijava.broj_ucesnika > mesta:
+                db.session.rollback()
+                flash(
+                    "Nema dovoljno slobodnih mesta za potvrdu ove prijave.",
+                    "error",
+                )
+                return redirect(url_for("clan_moje_prijave"), code=303)
+
+            status_uplate = db.session.scalars(
+                db.select(Status_uplate).where(
+                    Status_uplate.naziv_statusa == "Uspešna"
+                )
+            ).first()
+            status_ref = db.session.scalars(
+                db.select(Status_ref).where(
+                    Status_ref.naziv_statusa == "Nije zatražena"
+                )
+            ).first()
+            status_prijavljen = db.session.scalars(
+                db.select(Status_prijave).where(
+                    Status_prijave.naziv_statusa == "Prijavljen"
+                )
+            ).first()
+
+            if (
+                status_uplate is None
+                or status_ref is None
+                or status_prijavljen is None
+            ):
+                db.session.rollback()
+                abort(500)
+
+            # Iznos se računa na serveru, bez korišćenja podataka iz forme
+            iznos = prijava.izlet.cena * prijava.broj_ucesnika
+            uplata = Uplata(
+                prijava=prijava,
+                iznos=iznos,
+                datum_uplate=date.today(),
+                status_uplate=status_uplate,
+                status_ref=status_ref,
+            )
+            prijava.status_prijave = status_prijavljen
+            db.session.add(uplata)
+
+            # Uplata i potvrda prijave čuvaju se u istoj transakciji
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            raise
+
+        flash(
+            "Simulirano plaćanje je uspešno. Prijava je potvrđena.",
+            "success",
+        )
+        return redirect(url_for("clan_moje_prijave"), code=303)
+
+    statement = db.select(Prijava).where(
+        Prijava.id_prijave == id,
+        Prijava.id_korisnika == session.get("korisnik_id"),
+    )
+    prijava = db.session.scalars(statement).first()
+
+    if prijava is None:
+        abort(404)
+
+    # Prikaz potvrde plaćanja dozvoljen je samo za objavljen izlet
+    if prijava.izlet.status_izleta.naziv_statusa != "Objavljen":
+        flash("Plaćanje je moguće samo za objavljen izlet.", "error")
+        return redirect(url_for("clan_moje_prijave"), code=303)
+
+    if (
+        prijava.status_prijave.naziv_statusa != "Na čekanju plaćanja"
+        or prijava_ima_uspesnu_uplatu(id)
+    ):
+        flash("Ova prijava više ne može da se plati.", "error")
+        return redirect(url_for("clan_moje_prijave"), code=303)
+
+    if prijava.broj_ucesnika > slobodna_mesta(prijava.izlet):
+        flash(
+            "Trenutno nema dovoljno slobodnih mesta za potvrdu prijave.",
+            "error",
+        )
+        return redirect(url_for("clan_moje_prijave"), code=303)
+
+    iznos = prijava.izlet.cena * prijava.broj_ucesnika
+    return render_template(
+        "placanje_potvrda.html",
+        prijava=prijava,
+        iznos=iznos,
+    )
 
 
 with app.app_context():

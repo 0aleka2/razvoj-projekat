@@ -8,6 +8,7 @@
 <p class="error">{{ error }}</p>
 {% endfor %}
 
+<!-- Forma se prikazuje u dva koraka da bi broj polja pratio broj učesnika -->
 {% if participant_count is none %}
 <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
