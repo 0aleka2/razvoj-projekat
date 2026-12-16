@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>{{ izlet.naziv }}</h1>
+
+<p><strong>Status:</strong> {{ izlet.status_izleta.naziv_statusa }}</p>
+<p><strong>Opis:</strong> {{ izlet.opis }}</p>
+<p><strong>Težina rute:</strong> {{ izlet.tezina_rute }}</p>
+<p><strong>Lokacija:</strong> {{ izlet.lokacija }}</p>
+<p><strong>Cena:</strong> {{ "%.2f"|format(izlet.cena) }} din</p>
+<p><strong>Datum:</strong> {{ izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}</p>
+<p><strong>Kapacitet:</strong> {{ izlet.kapacitet }}</p>
+
+{% if is_admin %}
+<p><a href="{{ url_for('admin_izlet_izmena', id=izlet.id_izleta) }}">
+    Izmeni izlet
+</a></p>
+
+{% if izlet.status_izleta.naziv_statusa == "U pripremi" %}
+<form method="post"
+      action="{{ url_for('admin_izlet_objavi', id=izlet.id_izleta) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Objavi izlet</button>
+</form>
+
+<p><a href="{{ url_for('admin_izlet_brisanje', id=izlet.id_izleta) }}">
+    Obriši izlet
+</a></p>
+{% endif %}
+
+{% if izlet.status_izleta.naziv_statusa == "Objavljen" %}
+<form method="post"
+      action="{{ url_for('admin_izlet_otkazi', id=izlet.id_izleta) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Otkaži izlet</button>
+</form>
+
+<form method="post"
+      action="{{ url_for('admin_izlet_realizuj', id=izlet.id_izleta) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Označi kao realizovan</button>
+</form>
+{% endif %}
+
+<p><a href="{{ url_for('admin_izleti') }}">Nazad na listu</a></p>
+{% else %}
+<p><a href="{{ url_for('clan_izleti') }}">Nazad na objavljene izlete</a></p>
+{% endif %}
+{% endblock %}

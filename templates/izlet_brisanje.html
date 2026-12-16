@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Potvrda brisanja izleta</h1>
+<p>Da li želite da fizički obrišete izlet „{{ izlet.naziv }}”?</p>
+
+<form method="post" action="{{ action_url }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Obriši izlet</button>
+</form>
+
+<p><a href="{{ url_for('admin_izlet_detalji', id=izlet.id_izleta) }}">
+    Odustani
+</a></p>
+{% endblock %}

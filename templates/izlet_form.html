@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>{% if is_edit %}Izmena izleta{% else %}Kreiranje izleta{% endif %}</h1>
+
+{% for error in errors %}
+<p class="error">{{ error }}</p>
+{% endfor %}
+
+<form method="post" action="{{ action_url }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label for="naziv">Naziv</label>
+    <input id="naziv" name="naziv" type="text"
+           value="{{ form_data.get('naziv', '') }}" required>
+
+    <label for="opis">Opis</label>
+    <textarea id="opis" name="opis" required>{{ form_data.get('opis', '') }}</textarea>
+
+    <label for="tezina_rute">Težina rute</label>
+    <input id="tezina_rute" name="tezina_rute" type="text"
+           value="{{ form_data.get('tezina_rute', '') }}" required>
+
+    <label for="lokacija">Lokacija</label>
+    <input id="lokacija" name="lokacija" type="text"
+           value="{{ form_data.get('lokacija', '') }}" required>
+
+    <label for="cena">Cena (din)</label>
+    <input id="cena" name="cena" type="number" min="1" step="0.01"
+           value="{{ form_data.get('cena', '') }}"
+           {% if price_locked %}readonly{% endif %} required>
+
+    <label for="datum_odrzavanja">Datum održavanja</label>
+    <input id="datum_odrzavanja" name="datum_odrzavanja" type="date"
+           value="{{ form_data.get('datum_odrzavanja', '') }}" required>
+
+    <label for="kapacitet">Kapacitet</label>
+    <input id="kapacitet" name="kapacitet" type="number" min="1" step="1"
+           value="{{ form_data.get('kapacitet', '') }}" required>
+
+    <button type="submit">
+        {% if is_edit %}Sačuvaj izmene{% else %}Kreiraj izlet{% endif %}
+    </button>
+</form>
+{% endblock %}

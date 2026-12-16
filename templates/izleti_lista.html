@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>{% if is_admin %}Svi izleti{% else %}Objavljeni izleti{% endif %}</h1>
+
+{% if is_admin %}
+<form method="get">
+    <label for="status">Status</label>
+    <select id="status" name="status">
+        <option value="">Svi statusi</option>
+        {% for status in statuses %}
+        <option value="{{ status.naziv_statusa }}"
+                {% if status_filter == status.naziv_statusa %}selected{% endif %}>
+            {{ status.naziv_statusa }}
+        </option>
+        {% endfor %}
+    </select>
+
+    <label for="sort">Sortiranje</label>
+    <select id="sort" name="sort">
+        <option value="asc" {% if sort == "asc" %}selected{% endif %}>
+            Datum rastuće
+        </option>
+        <option value="desc" {% if sort == "desc" %}selected{% endif %}>
+            Datum opadajuće
+        </option>
+    </select>
+
+    <button type="submit">Prikaži</button>
+</form>
+
+<p><a href="{{ url_for('admin_izlet_novi') }}">Kreiraj novi izlet</a></p>
+{% endif %}
+
+{% for izlet in izleti %}
+<article>
+    <h2>
+        {% if is_admin %}
+        <a href="{{ url_for('admin_izlet_detalji', id=izlet.id_izleta) }}">
+            {{ izlet.naziv }}
+        </a>
+        {% else %}
+        <a href="{{ url_for('clan_izlet_detalji', id=izlet.id_izleta) }}">
+            {{ izlet.naziv }}
+        </a>
+        {% endif %}
+    </h2>
+    <p>Datum: {{ izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}</p>
+    <p>Lokacija: {{ izlet.lokacija }}</p>
+    <p>Status: {{ izlet.status_izleta.naziv_statusa }}</p>
+</article>
+{% else %}
+<p>Nema izleta za prikaz.</p>
+{% endfor %}
+{% endblock %}

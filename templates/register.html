@@ -4,6 +4,8 @@
 <h1>Registracija člana</h1>
 
 <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
     <label for="ime">Ime</label>
     <input id="ime" name="ime" type="text" required>
 
