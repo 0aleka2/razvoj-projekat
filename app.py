@@ -8,19 +8,20 @@ from functools import wraps
 from flask import Flask, abort, render_template
 from flask import flash, redirect, request, session, url_for
 from flask_wtf.csrf import CSRFProtect
-from sqlalchemy import event
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import event, func
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from models import (
+    Izlet,
+    Korisnik,
+    Prijava,
     Status_izleta,
     Status_prijave,
     Status_ref,
     Status_uplate,
-    Izlet,
-    Korisnik,
-    Prijava,
     Uloga,
+    Ucesnik,
     db,
 )
 
@@ -129,6 +130,23 @@ def get_status(naziv_statusa):
         abort(500)
 
     return status
+
+
+def potvrden_broj_ucesnika(id_izleta):
+    statement = (
+        db.select(func.coalesce(func.sum(Prijava.broj_ucesnika), 0))
+        .join(Status_prijave)
+        .where(
+            Prijava.id_izleta == id_izleta,
+            Status_prijave.naziv_statusa == "Prijavljen",
+        )
+    )
+    return db.session.scalar(statement)
+
+
+def slobodna_mesta(izlet):
+    zauzeta_mesta = potvrden_broj_ucesnika(izlet.id_izleta)
+    return max(0, izlet.kapacitet - zauzeta_mesta)
 
 
 def validate_izlet_form(form_data):
@@ -479,6 +497,15 @@ def admin_izlet_izmena(id):
                 "Cena se ne može menjati nakon objavljivanja izleta."
             )
 
+        if (
+            not errors
+            and parsed_kapacitet < potvrden_broj_ucesnika(izlet.id_izleta)
+        ):
+            errors.append(
+                "Kapacitet ne može biti manji od broja učesnika "
+                "sa potvrđenim prijavama."
+            )
+
         if not errors:
             izlet.naziv = values["naziv"]
             izlet.opis = values["opis"]
@@ -604,10 +631,15 @@ def clan_izleti():
         .order_by(Izlet.datum_odrzavanja.asc())
     )
     izleti = db.session.scalars(statement).all()
+    slobodna_mesta_po_izletu = {
+        izlet.id_izleta: slobodna_mesta(izlet)
+        for izlet in izleti
+    }
 
     return render_template(
         "izleti_lista.html",
         izleti=izleti,
+        slobodna_mesta_po_izletu=slobodna_mesta_po_izletu,
         is_admin=False,
     )
 
@@ -623,8 +655,215 @@ def clan_izlet_detalji(id):
     return render_template(
         "izlet_detalji.html",
         izlet=izlet,
+        slobodna_mesta=slobodna_mesta(izlet),
         is_admin=False,
     )
+
+
+@app.route(
+    "/izleti/<int:id>/prijava",
+    methods=["GET", "POST"],
+)
+@role_required("Član")
+def clan_izlet_prijava(id):
+    izlet = db.get_or_404(Izlet, id)
+
+    if izlet.status_izleta.naziv_statusa != "Objavljen":
+        abort(404)
+
+    trenutno_slobodna_mesta = slobodna_mesta(izlet)
+
+    if trenutno_slobodna_mesta <= 0:
+        flash("Izlet je popunjen i trenutno ne prima prijave.", "error")
+        return redirect(
+            url_for("clan_izlet_detalji", id=id),
+            code=303,
+        )
+
+    participant_count = None
+    participants = []
+    errors = []
+
+    if request.method == "POST":
+        step = request.form.get("step", "")
+
+        try:
+            participant_count = int(
+                request.form.get("broj_ucesnika", "").strip()
+            )
+        except ValueError:
+            participant_count = 0
+
+        if step == "details":
+            if participant_count < 1:
+                errors.append("Unesite najmanje jednog učesnika.")
+            elif participant_count > trenutno_slobodna_mesta:
+                errors.append(
+                    "Broj učesnika je veći od trenutno slobodnih mesta."
+                )
+            else:
+                return render_template(
+                    "prijava_form.html",
+                    izlet=izlet,
+                    slobodna_mesta=slobodna_mesta(izlet),
+                    participant_count=participant_count,
+                    participants=[
+                        {"ime": "", "prezime": "", "email": ""}
+                        for _ in range(participant_count)
+                    ],
+                    errors=errors,
+                )
+            participant_count = None
+        elif step == "submit" and participant_count < 1:
+            errors.append("Unesite najmanje jednog učesnika.")
+            participant_count = None
+        elif step == "submit":
+            names = request.form.getlist("ime")
+            surnames = request.form.getlist("prezime")
+            emails = request.form.getlist("email")
+
+            if participant_count > trenutno_slobodna_mesta:
+                errors.append(
+                    "Broj učesnika je veći od trenutno slobodnih mesta."
+                )
+
+            if not (
+                len(names)
+                == len(surnames)
+                == len(emails)
+                == participant_count
+            ):
+                errors.append("Podaci za učesnike nisu potpuni.")
+            else:
+                for index in range(participant_count):
+                    ime = names[index].strip()
+                    prezime = surnames[index].strip()
+                    email = emails[index].strip().lower()
+                    participants.append(
+                        {
+                            "ime": ime,
+                            "prezime": prezime,
+                            "email": email,
+                        }
+                    )
+
+                    if not ime or not prezime or not email:
+                        errors.append(
+                            f"Unesite ime, prezime i email "
+                            f"za učesnika {index + 1}."
+                        )
+                    elif not is_valid_email(email):
+                        errors.append(
+                            f"Email učesnika {index + 1} nije ispravan."
+                        )
+
+            if not errors:
+                korisnik = db.session.get(
+                    Korisnik,
+                    session.get("korisnik_id"),
+                )
+                uloga_clan = Uloga.query.filter_by(
+                    naziv_uloge="Član"
+                ).first()
+
+                if korisnik is None or uloga_clan is None:
+                    session.clear()
+                    flash("Prijavite se ponovo kao član.", "error")
+                    return redirect(url_for("login"), code=303)
+
+                if korisnik.id_uloge != uloga_clan.id_uloge:
+                    abort(403)
+
+                # Check once more before adding the pending reservation.
+                trenutno_slobodna_mesta = slobodna_mesta(izlet)
+                if participant_count > trenutno_slobodna_mesta:
+                    errors.append(
+                        "Broj učesnika je veći od trenutno slobodnih mesta."
+                    )
+                else:
+                    status_prijave = db.session.scalars(
+                        db.select(Status_prijave).where(
+                            Status_prijave.naziv_statusa
+                            == "Na čekanju plaćanja"
+                        )
+                    ).first()
+
+                    if status_prijave is None:
+                        abort(500)
+
+                    prijava = Prijava(
+                        korisnik=korisnik,
+                        izlet=izlet,
+                        datum_prijave=date.today(),
+                        broj_ucesnika=participant_count,
+                        status_prijave=status_prijave,
+                        ucesnici=[
+                            Ucesnik(
+                                ime=participant["ime"],
+                                prezime=participant["prezime"],
+                                email=participant["email"],
+                            )
+                            for participant in participants
+                        ],
+                    )
+                    db.session.add(prijava)
+
+                    try:
+                        db.session.commit()
+                    except SQLAlchemyError:
+                        db.session.rollback()
+                        raise
+
+                    flash(
+                        "Prijava je sačuvana i čeka uplatu.",
+                        "success",
+                    )
+                    return redirect(
+                        url_for("clan_moje_prijave"),
+                        code=303,
+                    )
+        else:
+            errors.append("Zahtev za prijavu nije ispravan.")
+            participant_count = None
+
+        if step == "submit" and participant_count is not None and not participants:
+            names = request.form.getlist("ime")
+            surnames = request.form.getlist("prezime")
+            emails = request.form.getlist("email")
+            participants = [
+                {
+                    "ime": names[index] if index < len(names) else "",
+                    "prezime": (
+                        surnames[index] if index < len(surnames) else ""
+                    ),
+                    "email": emails[index] if index < len(emails) else "",
+                }
+                for index in range(participant_count)
+            ]
+
+    return render_template(
+        "prijava_form.html",
+        izlet=izlet,
+        slobodna_mesta=slobodna_mesta(izlet),
+        participant_count=participant_count,
+        participants=participants,
+        errors=errors,
+    )
+
+
+@app.route("/moje-prijave")
+@role_required("Član")
+def clan_moje_prijave():
+    korisnik_id = session.get("korisnik_id")
+    statement = (
+        db.select(Prijava)
+        .where(Prijava.id_korisnika == korisnik_id)
+        .join(Izlet)
+        .order_by(Izlet.datum_odrzavanja.asc(), Prijava.datum_prijave.desc())
+    )
+    prijave = db.session.scalars(statement).all()
+
+    return render_template("moje_prijave.html", prijave=prijave)
 
 
 with app.app_context():

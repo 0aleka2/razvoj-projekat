@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Prijava na izlet: {{ izlet.naziv }}</h1>
+<p>Trenutno slobodnih mesta: {{ slobodna_mesta }}</p>
+
+{% for error in errors %}
+<p class="error">{{ error }}</p>
+{% endfor %}
+
+{% if participant_count is none %}
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="step" value="details">
+
+    <label for="broj_ucesnika">Broj učesnika</label>
+    <input id="broj_ucesnika" name="broj_ucesnika" type="number"
+           min="1" max="{{ slobodna_mesta }}" step="1" required>
+
+    <button type="submit">Unesi podatke učesnika</button>
+</form>
+{% else %}
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="step" value="submit">
+    <input type="hidden" name="broj_ucesnika" value="{{ participant_count }}">
+
+    {% for participant in participants %}
+    <fieldset>
+        <legend>Učesnik {{ loop.index }}</legend>
+
+        <label for="ime-{{ loop.index0 }}">Ime</label>
+        <input id="ime-{{ loop.index0 }}" name="ime" type="text"
+               value="{{ participant.ime }}" required>
+
+        <label for="prezime-{{ loop.index0 }}">Prezime</label>
+        <input id="prezime-{{ loop.index0 }}" name="prezime" type="text"
+               value="{{ participant.prezime }}" required>
+
+        <label for="email-{{ loop.index0 }}">Email</label>
+        <input id="email-{{ loop.index0 }}" name="email" type="email"
+               value="{{ participant.email }}" required>
+    </fieldset>
+    {% endfor %}
+
+    <button type="submit">Pošalji prijavu</button>
+</form>
+{% endif %}
+
+<p><a href="{{ url_for('clan_izlet_detalji', id=izlet.id_izleta) }}">
+    Nazad na izlet
+</a></p>
+{% endblock %}

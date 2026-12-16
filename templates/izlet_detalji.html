@@ -44,6 +44,14 @@
 
 <p><a href="{{ url_for('admin_izleti') }}">Nazad na listu</a></p>
 {% else %}
+{% if slobodna_mesta > 0 %}
+<p><strong>Slobodna mesta:</strong> {{ slobodna_mesta }}</p>
+<p><a href="{{ url_for('clan_izlet_prijava', id=izlet.id_izleta) }}">
+    Prijavi učesnike
+</a></p>
+{% else %}
+<p><strong>Popunjeno</strong></p>
+{% endif %}
 <p><a href="{{ url_for('clan_izleti') }}">Nazad na objavljene izlete</a></p>
 {% endif %}
 {% endblock %}

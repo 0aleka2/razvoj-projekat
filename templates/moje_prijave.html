@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Moje prijave</h1>
+
+{% for prijava in prijave %}
+<article>
+    <h2>{{ prijava.izlet.naziv }}</h2>
+    <p>Datum izleta:
+        {{ prijava.izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}
+    </p>
+    <p>Datum prijave:
+        {{ prijava.datum_prijave.strftime("%d.%m.%Y") }}
+    </p>
+    <p>Broj učesnika: {{ prijava.broj_ucesnika }}</p>
+
+    <h3>Učesnici</h3>
+    <ul>
+        {% for ucesnik in prijava.ucesnici %}
+        <li>{{ ucesnik.ime }} {{ ucesnik.prezime }}</li>
+        {% endfor %}
+    </ul>
+
+    <p>Status: {{ prijava.status_prijave.naziv_statusa }}</p>
+    <p>Ukupno za plaćanje:
+        {{ "%.2f"|format(prijava.izlet.cena * prijava.broj_ucesnika) }} din
+    </p>
+</article>
+{% else %}
+<p>Još nemate prijava na izlete.</p>
+{% endfor %}
+{% endblock %}
