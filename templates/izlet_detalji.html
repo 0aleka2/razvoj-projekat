@@ -12,6 +12,7 @@
 <p><strong>Kapacitet:</strong> {{ izlet.kapacitet }}</p>
 
 {% if is_admin %}
+<!-- Organizator dobija samo akcije dozvoljene prema trenutnom statusu izleta. -->
 <p><a href="{{ url_for('admin_izlet_izmena', id=izlet.id_izleta) }}">
     Izmeni izlet
 </a></p>

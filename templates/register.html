@@ -3,6 +3,7 @@
 {% block content %}
 <h1>Registracija člana</h1>
 
+<!-- Registracija člana je zaštićena CSRF tokenom. -->
 <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 

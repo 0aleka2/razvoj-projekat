@@ -10,15 +10,23 @@
     <main>
         <nav>
             <a href="{{ url_for('index') }}">Početna</a>
+            <!-- Linkovi se menjaju prema tome da li je korisnik prijavljen i kojoj ulozi pripada. -->
             {% if session.get('korisnik_id') %}
-                <span>{{ session.get('ime') }}</span>
-                <a href="{{ url_for('logout') }}">Odjava</a>
+                <span>{{ session.get('ime') }} ({{ session.get('uloga') }})</span>
+                {% if session.get('uloga') == 'Član' %}
+                    <a href="{{ url_for('clan_izleti') }}">Izleti</a>
+                    <a href="{{ url_for('clan_moje_prijave') }}">Moje prijave</a>
+                {% elif session.get('uloga') == 'Organizator' %}
+                    <a href="{{ url_for('admin_izleti') }}">Upravljanje izletima</a>
+                {% endif %}
+                <a href="{{ url_for('logout') }}">Promeni nalog</a>
             {% else %}
                 <a href="{{ url_for('login') }}">Prijavljivanje</a>
                 <a href="{{ url_for('register') }}">Registracija</a>
             {% endif %}
         </nav>
 
+        <!-- Prikaz svih poruka koje rute dodaju pomoću flash(). -->
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% for category, message in messages %}
                 <p class="{{ category }}">{{ message }}</p>

@@ -17,6 +17,7 @@
 
     <h3>Učesnici</h3>
     <ul>
+        <!-- Imena se učitavaju iz veze između prijave i učesnika. -->
         {% for ucesnik in prijava.ucesnici %}
         <li>{{ ucesnik.ime }} {{ ucesnik.prezime }}</li>
         {% endfor %}

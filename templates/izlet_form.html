@@ -3,10 +3,12 @@
 {% block content %}
 <h1>{% if is_edit %}Izmena izleta{% else %}Kreiranje izleta{% endif %}</h1>
 
+<!-- Prikaz svih grešaka vraćenih nakon serverske validacije. -->
 {% for error in errors %}
 <p class="error">{{ error }}</p>
 {% endfor %}
 
+<!-- Ista forma služi za kreiranje i izmenu; ruta određuje dozvoljene promene. -->
 <form method="post" action="{{ action_url }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -26,6 +28,7 @@
            value="{{ form_data.get('lokacija', '') }}" required>
 
     <label for="cena">Cena (din)</label>
+    <!-- Cena se zaključava nakon objavljivanja izleta. -->
     <input id="cena" name="cena" type="number" min="1" step="0.01"
            value="{{ form_data.get('cena', '') }}"
            {% if price_locked %}readonly{% endif %} required>

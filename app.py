@@ -34,6 +34,7 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
 db.init_app(app)
+# Zaštita zahteva koji šalju podatke preko obrazaca
 csrf = CSRFProtect(app)
 
 DEMO_ORGANIZER_EMAIL = "organizator@gmail.com"
@@ -42,6 +43,7 @@ DEMO_ORGANIZER_PASSWORD = "admin123"
 
 # Uključivanje provere stranih ključeva za svaku SQLite konekciju
 def enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
+    # SQLite ne proverava strane ključeve dok se ova opcija ne uključi
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
@@ -49,6 +51,7 @@ def enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
 
 # Automatsko kreiranje početnih uloga i statusa
 def seed_initial_data():
+    # Uloge i statusi koji su potrebni za rad aplikacije
     initial_data = (
         (Uloga, "naziv_uloge", ("Član", "Organizator")),
         (
@@ -73,6 +76,7 @@ def seed_initial_data():
         ),
     )
 
+    # Dodavanje samo onih početnih vrednosti kojih još nema
     for model, column_name, names in initial_data:
         column = getattr(model, column_name)
 
@@ -81,11 +85,13 @@ def seed_initial_data():
             if existing is None:
                 db.session.add(model(**{column_name: name}))
 
+    # Čuvanje početnih uloga i statusa
     db.session.commit()
 
 
 # Kreiranje demonstracionog organizatora samo kada ga još nema
 def seed_demo_organizer():
+    # Ne pravimo nalog ako demonstracioni ili drugi organizator već postoji
     existing_demo_user = Korisnik.query.filter_by(
         email=DEMO_ORGANIZER_EMAIL
     ).first()
@@ -108,6 +114,7 @@ def seed_demo_organizer():
     if organizer_role is None:
         raise RuntimeError("Uloga Organizator nije dostupna.")
 
+    # Kreiranje demonstracionog naloga sa hashiranom lozinkom
     db.session.add(
         Korisnik(
             ime="Demonstracioni",
@@ -117,23 +124,27 @@ def seed_demo_organizer():
             uloga=organizer_role,
         )
     )
+    # Čuvanje početnog organizatora
     db.session.commit()
 
 
 # Provera osnovnog formata email adrese
 def is_valid_email(email):
+    # Email mora imati tekst pre i posle znaka @ i tačku u domenu
     pattern = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
     return re.match(pattern, email) is not None
 
 
 # Preuzimanje postojećeg statusa po nazivu
 def get_status(naziv_statusa):
+    # Uzimanje statusa iz tabele statusa izleta
     statement = db.select(Status_izleta).where(
         Status_izleta.naziv_statusa == naziv_statusa
     )
     status = db.session.scalars(statement).first()
 
     if status is None:
+        # Nedostajući obavezni status ukazuje na problem u podešavanju baze
         abort(500)
 
     return status
@@ -141,6 +152,7 @@ def get_status(naziv_statusa):
 
 # Sabiranje učesnika samo iz potvrđenih prijava
 def potvrden_broj_ucesnika(id_izleta):
+    # Samo status „Prijavljen” zauzima kapacitet izleta
     statement = (
         db.select(func.coalesce(func.sum(Prijava.broj_ucesnika), 0))
         .join(Status_prijave)
@@ -155,11 +167,13 @@ def potvrden_broj_ucesnika(id_izleta):
 # Dinamičko izračunavanje broja slobodnih mesta
 def slobodna_mesta(izlet):
     zauzeta_mesta = potvrden_broj_ucesnika(izlet.id_izleta)
+    # Slobodna mesta se računaju, ne čuvaju kao posebno polje
     return max(0, izlet.kapacitet - zauzeta_mesta)
 
 
 # Provera ispravnosti podataka iz forme izleta
 def validate_izlet_form(form_data):
+    # Uzimanje i uklanjanje suvišnih razmaka iz podataka forme
     fields = (
         "naziv",
         "opis",
@@ -175,6 +189,7 @@ def validate_izlet_form(form_data):
     }
     errors = []
 
+    # Obavezna polja proveravaju se pre parsiranja brojeva i datuma
     for field in fields:
         if not values[field]:
             errors.append("Sva polja su obavezna.")
@@ -185,6 +200,7 @@ def validate_izlet_form(form_data):
     parsed_kapacitet = None
 
     if values["datum_odrzavanja"]:
+        # Datum mora imati ispravan format i ne sme biti u prošlosti
         try:
             parsed_date = date.fromisoformat(values["datum_odrzavanja"])
         except ValueError:
@@ -196,6 +212,7 @@ def validate_izlet_form(form_data):
                 )
 
     if values["cena"]:
+        # Cena mora biti konačan decimalni broj od najmanje jednog dinara
         try:
             parsed_cena = Decimal(values["cena"])
         except (InvalidOperation, ValueError):
@@ -205,6 +222,7 @@ def validate_izlet_form(form_data):
                 errors.append("Cena mora biti najmanje 1 dinar.")
 
     if values["kapacitet"]:
+        # Kapacitet mora biti pozitivan ceo broj
         try:
             parsed_kapacitet = int(values["kapacitet"])
         except ValueError:
@@ -218,6 +236,7 @@ def validate_izlet_form(form_data):
 
 # Priprema postojećih vrednosti za formu izmene
 def izlet_form_data(izlet):
+    # Pretvaranje vrednosti modela u format koji HTML forma razume
     return {
         "naziv": izlet.naziv,
         "opis": izlet.opis,
@@ -285,10 +304,12 @@ def role_required(role):
     def decorator(view):
         @wraps(view)
         def wrapped(*args, **kwargs):
+            # Neprijavljeni korisnik ne može da otvori zaštićenu rutu
             if session.get("korisnik_id") is None:
                 flash("Morate se prijaviti.", "error")
                 return redirect(url_for("login"))
 
+            # Uloga iz sesije mora odgovarati ulozi koju ruta zahteva
             if session.get("uloga") != role:
                 return render_template("access_denied.html"), 403
 
@@ -307,17 +328,18 @@ def index():
 @app.route("/registracija", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
-        # Validacija podataka prilikom registracije korisnika
+        # Učitavanje podataka i validacija unosa za registraciju
         ime = request.form.get("ime", "").strip()
         prezime = request.form.get("prezime", "").strip()
         email = request.form.get("email", "").strip().lower()
         lozinka = request.form.get("lozinka", "")
 
+        # Obavezni podaci proveravaju se pre upita ka bazi
         if not ime or not prezime or not email or not lozinka:
             flash("Sva polja su obavezna.", "error")
         elif not is_valid_email(email):
             flash("Unesite ispravnu email adresu.", "error")
-        # Provera da li je email već registrovan
+        # Sprečavanje registracije duplog email naloga
         elif Korisnik.query.filter_by(email=email).first() is not None:
             flash("Email adresa je već registrovana.", "error")
         else:
@@ -337,6 +359,7 @@ def register():
                 db.session.add(korisnik)
 
                 try:
+                    # Čuvanje novog člana; rollback uklanja nepotpun upis
                     db.session.commit()
                 except IntegrityError:
                     db.session.rollback()
@@ -351,7 +374,7 @@ def register():
 @app.route("/prijavljivanje", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        # Provera korisničkih podataka pre kreiranja sesije
+        # Učitavanje i provera podataka pre kreiranja sesije
         email = request.form.get("email", "").strip().lower()
         lozinka = request.form.get("lozinka", "")
 
@@ -360,6 +383,7 @@ def login():
         elif not is_valid_email(email):
             flash("Unesite ispravnu email adresu.", "error")
         else:
+            # Preuzimanje naloga i poređenje unete lozinke sa hashom iz baze
             korisnik = Korisnik.query.filter_by(email=email).first()
 
             # Provera hashirane lozinke pre uspostavljanja sesije
@@ -369,11 +393,13 @@ def login():
             ):
                 flash("Neispravna email adresa ili lozinka.", "error")
             else:
+                # Uklanjanje stare sesije pa upis identiteta i uloge novog korisnika
                 session.clear()
                 session["korisnik_id"] = korisnik.id_korisnika
                 session["ime"] = korisnik.ime
                 session["uloga"] = korisnik.uloga.naziv_uloge
 
+                # Odredišnu stranicu određuje uloga sačuvana u bazi
                 if korisnik.uloga.naziv_uloge == "Član":
                     return redirect(url_for("clan"))
 
@@ -413,6 +439,7 @@ def admin_izleti():
     status_filter = request.args.get("status", "")
     sort = request.args.get("sort", "asc")
 
+    # Preuzimanje svih poznatih statusa radi provere filtera
     status_statement = db.select(Status_izleta).order_by(
         Status_izleta.naziv_statusa
     )
@@ -427,6 +454,7 @@ def admin_izleti():
     if sort not in ("asc", "desc"):
         sort = "asc"
 
+    # Sastavljanje upita prema važećem statusu i izabranom redosledu
     statement = db.select(Izlet).join(Status_izleta)
 
     if status_filter:
@@ -458,6 +486,7 @@ def admin_izlet_novi():
     errors = []
 
     if request.method == "POST":
+        # Validacija svih podataka pre pravljenja novog izleta
         form_data = request.form.to_dict()
         (
             values,
@@ -479,9 +508,11 @@ def admin_izlet_novi():
                 kapacitet=parsed_kapacitet,
                 status_izleta=get_status("U pripremi"),
             )
+            # Novi izlet se dodaje tek nakon uspešne validacije
             db.session.add(izlet)
 
             try:
+                # Čuvanje izleta; rollback vraća bazu u prethodno stanje
                 db.session.commit()
             except IntegrityError:
                 db.session.rollback()
@@ -521,12 +552,14 @@ def admin_izlet_detalji(id):
 )
 @role_required("Organizator")
 def admin_izlet_izmena(id):
+    # Učitavanje izleta i utvrđivanje da li je cena već zaključana
     izlet = db.get_or_404(Izlet, id)
     current_status = izlet.status_izleta.naziv_statusa
     price_locked = current_status != "U pripremi"
     errors = []
 
     if request.method == "POST":
+        # Provera novih vrednosti pre izmene postojećeg zapisa
         form_data = request.form.to_dict()
         (
             values,
@@ -557,6 +590,7 @@ def admin_izlet_izmena(id):
             )
 
         if not errors:
+            # Upis validiranih vrednosti u postojeći izlet
             izlet.naziv = values["naziv"]
             izlet.opis = values["opis"]
             izlet.tezina_rute = values["tezina_rute"]
@@ -566,6 +600,7 @@ def admin_izlet_izmena(id):
             izlet.kapacitet = parsed_kapacitet
 
             try:
+                # Potvrda svih izmena kao jedne promene
                 db.session.commit()
             except IntegrityError:
                 db.session.rollback()
@@ -609,6 +644,7 @@ def admin_izlet_brisanje(id):
             code=303,
         )
 
+    # Sprečavanje brisanja izleta koji je već povezan sa prijavom
     statement = db.select(Prijava).where(Prijava.id_izleta == id)
     linked_prijava = db.session.scalars(statement).first()
 
@@ -626,6 +662,7 @@ def admin_izlet_brisanje(id):
         db.session.delete(izlet)
 
         try:
+            # Potvrda brisanja uz vraćanje promena ako baza odbije upis
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
@@ -679,6 +716,7 @@ def admin_izlet_realizuj(id):
 @role_required("Član")
 def clan_izleti():
     # Preuzimanje objavljenih izleta dostupnih članovima
+    # Upit sakriva izlete u pripremi, otkazane i realizovane izlete
     statement = (
         db.select(Izlet)
         .join(Status_izleta)
@@ -686,6 +724,7 @@ def clan_izleti():
         .order_by(Izlet.datum_odrzavanja.asc())
     )
     izleti = db.session.scalars(statement).all()
+    # Izračunavanje mesta za svaki izlet bez trajne izmene kapaciteta
     slobodna_mesta_po_izletu = {
         izlet.id_izleta: slobodna_mesta(izlet)
         for izlet in izleti
@@ -705,6 +744,7 @@ def clan_izlet_detalji(id):
     # Članima su dostupni samo detalji objavljenih izleta
     izlet = db.get_or_404(Izlet, id)
 
+    # Neobjavljeni izlet nije dostupan članskom prikazu
     if izlet.status_izleta.naziv_statusa != "Objavljen":
         abort(404)
 
@@ -725,6 +765,7 @@ def clan_izlet_prijava(id):
     # Kreiranje grupne prijave uz proveru stanja i kapaciteta izleta
     izlet = db.get_or_404(Izlet, id)
 
+    # Prijava je dozvoljena samo dok je izlet objavljen
     if izlet.status_izleta.naziv_statusa != "Objavljen":
         abort(404)
 
@@ -744,6 +785,7 @@ def clan_izlet_prijava(id):
     if request.method == "POST":
         step = request.form.get("step", "")
 
+        # Čitanje izabranog koraka forme i unetog broja učesnika
         try:
             participant_count = int(
                 request.form.get("broj_ucesnika", "").strip()
@@ -775,6 +817,7 @@ def clan_izlet_prijava(id):
             errors.append("Unesite najmanje jednog učesnika.")
             participant_count = None
         elif step == "submit":
+            # Učitavanje podataka za sve učesnike iz grupne forme
             names = request.form.getlist("ime")
             surnames = request.form.getlist("prezime")
             emails = request.form.getlist("email")
@@ -784,6 +827,7 @@ def clan_izlet_prijava(id):
                     "Broj učesnika je veći od trenutno slobodnih mesta."
                 )
 
+            # Svaki učesnik mora imati sva tri podatka
             if not (
                 len(names)
                 == len(surnames)
@@ -792,6 +836,7 @@ def clan_izlet_prijava(id):
             ):
                 errors.append("Podaci za učesnike nisu potpuni.")
             else:
+                # Provera obaveznih polja i formata emaila za svaku osobu
                 for index in range(participant_count):
                     ime = names[index].strip()
                     prezime = surnames[index].strip()
@@ -815,6 +860,7 @@ def clan_izlet_prijava(id):
                         )
 
             if not errors:
+                # Provera da je sesija i dalje vezana za člana iz baze
                 korisnik = db.session.get(
                     Korisnik,
                     session.get("korisnik_id"),
@@ -838,6 +884,7 @@ def clan_izlet_prijava(id):
                         "Broj učesnika je veći od trenutno slobodnih mesta."
                     )
                 else:
+                    # Preuzimanje statusa koji prijava dobija pre plaćanja
                     status_prijave = db.session.scalars(
                         db.select(Status_prijave).where(
                             Status_prijave.naziv_statusa
@@ -864,9 +911,11 @@ def clan_izlet_prijava(id):
                             for participant in participants
                         ],
                     )
+                    # Čuvanje prijave, učesnika i njihovih veza u jednoj celini
                     db.session.add(prijava)
 
                     try:
+                        # Potvrda transakcije ili rollback celog grupnog upisa
                         db.session.commit()
                     except SQLAlchemyError:
                         db.session.rollback()
@@ -914,6 +963,7 @@ def clan_izlet_prijava(id):
 def clan_moje_prijave():
     # Član može da pregleda samo prijave koje je sam podneo
     korisnik_id = session.get("korisnik_id")
+    # Upit ograničen je na prijave vlasnika i sortiranje po datumu izleta
     statement = (
         db.select(Prijava)
         .where(Prijava.id_korisnika == korisnik_id)
@@ -927,6 +977,7 @@ def clan_moje_prijave():
 
 # Provera da li je za prijavu već evidentirana uspešna uplata
 def prijava_ima_uspesnu_uplatu(id_prijave):
+    # Upit sprečava novu uplatu ako za prijavu već postoji uspešna
     statement = (
         db.select(Uplata.id_uplate)
         .join(Status_uplate)
@@ -949,6 +1000,7 @@ def clan_prijava_placanje(id):
             # Serijalizacija SQLite pisanja pre provere statusa i mesta
             db.session.execute(text("BEGIN IMMEDIATE"))
 
+            # Prijava se preuzima samo ako pripada korisniku iz aktivne sesije
             statement = db.select(Prijava).where(
                 Prijava.id_prijave == id,
                 Prijava.id_korisnika == session.get("korisnik_id"),
@@ -988,6 +1040,7 @@ def clan_prijava_placanje(id):
                 )
                 return redirect(url_for("clan_moje_prijave"), code=303)
 
+            # Preuzimanje postojećih statusa koji se koriste pri potvrdi
             status_uplate = db.session.scalars(
                 db.select(Status_uplate).where(
                     Status_uplate.naziv_statusa == "Uspešna"
@@ -1021,12 +1074,14 @@ def clan_prijava_placanje(id):
                 status_uplate=status_uplate,
                 status_ref=status_ref,
             )
+            # Promena statusa i nova uplata ulaze u istu transakciju
             prijava.status_prijave = status_prijavljen
             db.session.add(uplata)
 
-            # Uplata i potvrda prijave čuvaju se u istoj transakciji
+            # Potvrda upisuje uplatu i status prijave kao jednu celinu
             db.session.commit()
         except SQLAlchemyError:
+            # Vraćanje svih promena ako bilo koji upis ne uspe
             db.session.rollback()
             raise
 
@@ -1036,6 +1091,7 @@ def clan_prijava_placanje(id):
         )
         return redirect(url_for("clan_moje_prijave"), code=303)
 
+    # GET takođe ograničava potvrdu na prijavu podnetu od strane člana
     statement = db.select(Prijava).where(
         Prijava.id_prijave == id,
         Prijava.id_korisnika == session.get("korisnik_id"),
@@ -1073,6 +1129,7 @@ def clan_prijava_placanje(id):
 
 
 with app.app_context():
+    # Priprema baze i početnih zapisa pri pokretanju aplikacije
     event.listen(db.engine, "connect", enable_sqlite_foreign_keys)
     db.create_all()
     seed_initial_data()

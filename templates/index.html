@@ -1,6 +1,17 @@
 {% extends "base.html" %}
 
 {% block content %}
+<!-- Početna poruka zavisi od sesije; otvaranje stranice ne menja prijavu korisnika. -->
+{% if session.get('korisnik_id') %}
+<h1>Dobro došli, {{ session.get('ime') }}!</h1>
+{% if session.get('uloga') == 'Član' %}
+<p>Prijavljeni ste kao član. Izlete i svoje prijave možete otvoriti iz navigacije.</p>
+{% elif session.get('uloga') == 'Organizator' %}
+<p>Prijavljeni ste kao organizator. Izlete možete uređivati iz navigacije.</p>
+{% endif %}
+{% else %}
 <h1>Informacioni sistem planinarskog društva</h1>
-<p>Prijavite se ili registrujte novi članovski nalog.</p>
+<p>Dobro došli. Prijavite se ili registrujte novi članski nalog.</p>
+<p><a href="{{ url_for('login') }}">Prijavljivanje</a></p>
+{% endif %}
 {% endblock %}

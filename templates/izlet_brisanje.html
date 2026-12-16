@@ -4,6 +4,7 @@
 <h1>Potvrda brisanja izleta</h1>
 <p>Da li želite da fizički obrišete izlet „{{ izlet.naziv }}”?</p>
 
+<!-- Brisanje se potvrđuje zasebnim POST zahtevom sa CSRF zaštitom. -->
 <form method="post" action="{{ action_url }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit">Obriši izlet</button>

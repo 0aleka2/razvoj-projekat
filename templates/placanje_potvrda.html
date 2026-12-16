@@ -14,6 +14,7 @@
 <p><strong>Ukupan iznos:</strong> {{ "%.2f"|format(iznos) }} RSD</p>
 <p>Ovo je simulacija uspešnog plaćanja. Podaci kartice se ne traže.</p>
 
+<!-- Iznos se ne šalje iz forme; server ga ponovo računa iz baze. -->
 <form method="post"
       action="{{ url_for('clan_prijava_placanje', id=prijava.id_prijave) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

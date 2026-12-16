@@ -26,6 +26,7 @@
     <input type="hidden" name="step" value="submit">
     <input type="hidden" name="broj_ucesnika" value="{{ participant_count }}">
 
+    <!-- Broj ponovljenih polja odgovara izabranom broju učesnika. -->
     {% for participant in participants %}
     <fieldset>
         <legend>Učesnik {{ loop.index }}</legend>

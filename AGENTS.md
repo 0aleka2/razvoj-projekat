@@ -29,7 +29,7 @@ Koristi jednostavnu i preglednu strukturu projekta: `app.py`, `models.py`, `temp
 - Implementiraj funkcionalnosti postepeno, jednu po jednu.
 - Pre pisanja koda ukratko objasni plan implementacije.
 - Piši jednostavan, razumljiv i pregledan kod, prilagođen studentima koji uče Flask.
-- Iznad važnih logičkih celina u Python kodu dodaj kratke, smislene komentare na srpskom jeziku, latinicom.
+- Iznad važnih logičkih blokova, uključujući blokove unutar funkcija, dodaj kratke, smislene komentare na srpskom jeziku, latinicom.
 - Izbegavaj nepotrebne biblioteke i komplikovana rešenja.
 - Nakon svake izmene objasni šta je urađeno i zašto.
 

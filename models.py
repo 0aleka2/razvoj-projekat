@@ -4,7 +4,7 @@ from flask_sqlalchemy import SQLAlchemy
 db = SQLAlchemy()
 
 
-# Uloge korisnika i podaci za prijavljivanje
+# Uloga određuje dozvole, a svaki korisnik pripada jednoj ulozi
 class Uloga(db.Model):
     __tablename__ = "Uloga"
 
@@ -14,6 +14,7 @@ class Uloga(db.Model):
     korisnici = db.relationship("Korisnik", back_populates="uloga")
 
 
+# Nalog čuva identitet, hash lozinke i vezu ka jednoj korisničkoj ulozi
 class Korisnik(db.Model):
     __tablename__ = "Korisnik"
 
@@ -32,7 +33,7 @@ class Korisnik(db.Model):
     prijave = db.relationship("Prijava", back_populates="korisnik")
 
 
-# Statusi izleta i podaci o planiranim izletima
+# Statusi dozvoljeni za izlet
 class Status_izleta(db.Model):
     __tablename__ = "Status_izleta"
 
@@ -43,6 +44,7 @@ class Status_izleta(db.Model):
 
 
 class Izlet(db.Model):
+    # Izlet ima jedan status i može biti povezan sa više prijava i vodiča
     __tablename__ = "Izlet"
 
     id_izleta = db.Column(db.Integer, primary_key=True)
@@ -72,6 +74,7 @@ class Izlet(db.Model):
 
 
 class Vodic(db.Model):
+    # Vodič može biti povezan sa više izleta preko spojne tabele
     __tablename__ = "Vodic"
 
     id_vodica = db.Column(db.Integer, primary_key=True)
@@ -87,6 +90,7 @@ class Vodic(db.Model):
 
 
 class Vodic_izlet(db.Model):
+    # Spojna tabela za vezu više-prema-više između vodiča i izleta
     __tablename__ = "Vodic_izlet"
 
     id_vodica = db.Column(
@@ -101,7 +105,7 @@ class Vodic_izlet(db.Model):
     )
 
 
-# Status prijave i veza prijave sa podnosiocem, izletom i učesnicima
+# Statusi koji opisuju tok prijave na izlet
 class Status_prijave(db.Model):
     __tablename__ = "Status_prijave"
 
@@ -112,6 +116,7 @@ class Status_prijave(db.Model):
 
 
 class Prijava(db.Model):
+    # Prijava povezuje podnosioca i izlet sa jednim ili više učesnika
     __tablename__ = "Prijava"
 
     id_prijave = db.Column(db.Integer, primary_key=True)
@@ -149,6 +154,7 @@ class Prijava(db.Model):
 
 
 class Ucesnik(db.Model):
+    # Učesnik je osoba prijavljena na izlet; ne mora biti podnosilac prijave
     __tablename__ = "Ucesnik"
 
     id_ucesnika = db.Column(db.Integer, primary_key=True)
@@ -164,6 +170,7 @@ class Ucesnik(db.Model):
 
 
 class Prijava_ucesnik(db.Model):
+    # Spojna tabela povezuje prijave sa njihovim učesnicima
     __tablename__ = "Prijava_ucesnik"
 
     id_prijave = db.Column(
@@ -178,7 +185,7 @@ class Prijava_ucesnik(db.Model):
     )
 
 
-# Statusi uplate i evidencija simuliranih uplata
+# Statusi evidencije uplate i eventualnog zahteva za refundaciju
 class Status_uplate(db.Model):
     __tablename__ = "Status_uplate"
 
@@ -198,6 +205,7 @@ class Status_ref(db.Model):
 
 
 class Uplata(db.Model):
+    # Uplata čuva iznos, datum i statuse bez čuvanja podataka kartice
     __tablename__ = "Uplata"
 
     id_uplate = db.Column(db.Integer, primary_key=True)
