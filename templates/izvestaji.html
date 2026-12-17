@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>Izveštaji</h1>
+
+<section class="izvestaj-sekcija">
+    <h2>Opšta statistika</h2>
+    <div class="stat-grid">
+        <article class="stat-card">
+            Ukupno izleta
+            <strong>{{ ukupan_broj_izleta }}</strong>
+        </article>
+        <article class="stat-card">
+            Objavljeni izleti
+            <strong>{{ broj_objavljenih }}</strong>
+        </article>
+        <article class="stat-card">
+            Aktivne prijave
+            <strong>{{ broj_aktivnih_prijava }}</strong>
+        </article>
+        <article class="stat-card">
+            Aktivni učesnici
+            <strong>{{ aktivni_ucesnici }}</strong>
+        </article>
+    </div>
+</section>
+
+<section class="izvestaj-sekcija">
+    <h2>Finansijski pregled</h2>
+    <div class="stat-grid">
+        <article class="stat-card">
+            Ukupno naplaćeno
+            <strong>{{ "%.2f"|format(ukupno_naplaceno) }} RSD</strong>
+        </article>
+        <article class="stat-card">
+            Ukupno refundirano
+            <strong>{{ "%.2f"|format(ukupno_refundirano) }} RSD</strong>
+        </article>
+        <article class="stat-card">
+            Neto naplaćeno
+            <strong>{{ "%.2f"|format(neto_naplaceno) }} RSD</strong>
+        </article>
+    </div>
+</section>
+
+<section class="izvestaj-sekcija">
+    <h2>Pregled po izletima</h2>
+    {% if izveštaji_po_izletima %}
+    <table class="izvestaj-tabela">
+        <thead>
+            <tr>
+                <th>Naziv izleta</th>
+                <th>Status izleta</th>
+                <th>Broj aktivnih učesnika</th>
+                <th>Kapacitet izleta</th>
+                <th>Popunjenost</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Svaki red predstavlja jedan stvarni izlet iz baze. -->
+            {% for red in izveštaji_po_izletima %}
+            <tr>
+                <td>{{ red.naziv }}</td>
+                <td>{{ red.status }}</td>
+                <td>{{ red.aktivni_ucesnici }}</td>
+                <td>{{ red.kapacitet }}</td>
+                <td>{{ red.popunjenost }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>Nema izleta za prikaz.</p>
+    {% endif %}
+</section>
+{% endblock %}

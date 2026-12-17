@@ -71,3 +71,50 @@ button {
     padding: 8px;
     border-left: 3px solid #a33a32;
 }
+
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.stat-card {
+    padding: 14px;
+    border: 1px solid #d6ddd9;
+    border-radius: 6px;
+}
+
+.stat-card strong {
+    display: block;
+    margin-top: 6px;
+    font-size: 1.25rem;
+}
+
+.izvestaj-sekcija {
+    margin-top: 24px;
+}
+
+.izvestaj-tabela {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+.izvestaj-tabela th,
+.izvestaj-tabela td {
+    padding: 10px 8px;
+    border-bottom: 1px solid #d6ddd9;
+    text-align: left;
+}
+
+@media (max-width: 600px) {
+    .stat-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .izvestaj-tabela {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+}

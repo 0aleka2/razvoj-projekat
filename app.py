@@ -586,6 +586,130 @@ def admin_izleti():
     )
 
 
+@app.route("/organizator/izvestaji")
+@role_required("Organizator")
+def admin_izvestaji():
+    # Broj svih izleta iz tabele Izlet
+    ukupan_broj_izleta = db.session.scalar(
+        db.select(func.count(Izlet.id_izleta))
+    ) or 0
+
+    # Broj objavljenih izleta dobija se po nazivu statusa
+    broj_objavljenih = db.session.scalar(
+        db.select(func.count(Izlet.id_izleta))
+        .join(Status_izleta)
+        .where(Status_izleta.naziv_statusa == "Objavljen")
+    ) or 0
+
+    # Aktivne prijave sadrže samo status „Prijavljen”
+    broj_aktivnih_prijava = db.session.scalar(
+        db.select(func.count(Prijava.id_prijave))
+        .join(Status_prijave)
+        .where(Status_prijave.naziv_statusa == "Prijavljen")
+    ) or 0
+
+    # Jedna prijava može obuhvatiti više aktivnih učesnika
+    aktivni_ucesnici = db.session.scalar(
+        db.select(
+            func.coalesce(func.sum(Prijava.broj_ucesnika), 0)
+        )
+        .join(Status_prijave)
+        .where(Status_prijave.naziv_statusa == "Prijavljen")
+    ) or 0
+
+    # Ukupno naplaćeno uključuje sve uspešne uplate, uključujući refundirane
+    ukupno_naplaceno = db.session.scalar(
+        db.select(func.coalesce(func.sum(Uplata.iznos), 0))
+        .join(Status_uplate)
+        .where(Status_uplate.naziv_statusa == "Uspešna")
+    )
+    ukupno_naplaceno = Decimal(str(ukupno_naplaceno or 0))
+
+    # Refundirano su samo uspešne uplate sa statusom refundacije Izvršena
+    ukupno_refundirano = db.session.scalar(
+        db.select(func.coalesce(func.sum(Uplata.iznos), 0))
+        .join(Status_uplate)
+        .join(Status_ref)
+        .where(
+            Status_uplate.naziv_statusa == "Uspešna",
+            Status_ref.naziv_statusa == "Izvršena",
+        )
+    )
+    ukupno_refundirano = Decimal(str(ukupno_refundirano or 0))
+    neto_naplaceno = ukupno_naplaceno - ukupno_refundirano
+
+    # Podupit sabira potvrđene učesnike po izletu, bez obrade redova u Pythonu
+    aktivni_po_izletu = (
+        db.select(
+            Prijava.id_izleta,
+            func.sum(Prijava.broj_ucesnika).label("aktivni_ucesnici"),
+        )
+        .join(Status_prijave)
+        .where(Status_prijave.naziv_statusa == "Prijavljen")
+        .group_by(Prijava.id_izleta)
+        .subquery()
+    )
+
+    # Outer join obuhvata i izlete koji nemaju nijednu prijavu
+    izvestaj_statement = (
+        db.select(
+            Izlet.naziv,
+            Status_izleta.naziv_statusa.label("status_izleta"),
+            Izlet.kapacitet,
+            func.coalesce(
+                aktivni_po_izletu.c.aktivni_ucesnici,
+                0,
+            ).label("aktivni_ucesnici"),
+        )
+        .join(Status_izleta)
+        .outerjoin(
+            aktivni_po_izletu,
+            aktivni_po_izletu.c.id_izleta == Izlet.id_izleta,
+        )
+        .order_by(Izlet.naziv.asc())
+    )
+    izvestaj_rows = db.session.execute(izvestaj_statement).all()
+
+    izveštaji_po_izletima = []
+    for row in izvestaj_rows:
+        aktivni = int(row.aktivni_ucesnici or 0)
+        kapacitet = int(row.kapacitet or 0)
+
+        # Zaštita od deljenja nulom i prikaz procenata bez dugih decimala
+        if kapacitet <= 0:
+            popunjenost = "0%"
+        else:
+            procenat = (
+                Decimal(aktivni) * Decimal(100) / Decimal(kapacitet)
+            ).quantize(Decimal("0.1"))
+            if procenat == procenat.to_integral():
+                popunjenost = f"{int(procenat)}%"
+            else:
+                popunjenost = f"{procenat:.1f}%".replace(".0%", "%")
+
+        izveštaji_po_izletima.append(
+            {
+                "naziv": row.naziv,
+                "status": row.status_izleta,
+                "aktivni_ucesnici": aktivni,
+                "kapacitet": kapacitet,
+                "popunjenost": popunjenost,
+            }
+        )
+
+    return render_template(
+        "izvestaji.html",
+        ukupan_broj_izleta=ukupan_broj_izleta,
+        broj_objavljenih=broj_objavljenih,
+        broj_aktivnih_prijava=broj_aktivnih_prijava,
+        aktivni_ucesnici=int(aktivni_ucesnici),
+        ukupno_naplaceno=ukupno_naplaceno,
+        ukupno_refundirano=ukupno_refundirano,
+        neto_naplaceno=neto_naplaceno,
+        izveštaji_po_izletima=izveštaji_po_izletima,
+    )
+
+
 @app.route("/organizator/izleti/novi", methods=["GET", "POST"])
 @role_required("Organizator")
 def admin_izlet_novi():
