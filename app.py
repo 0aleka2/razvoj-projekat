@@ -23,6 +23,8 @@ from models import (
     Uloga,
     Uplata,
     Ucesnik,
+    Vodic,
+    Vodic_izlet,
     db,
 )
 
@@ -39,6 +41,14 @@ csrf = CSRFProtect(app)
 
 DEMO_ORGANIZER_EMAIL = "organizator@gmail.com"
 DEMO_ORGANIZER_PASSWORD = "admin123"
+DOZVOLJENE_TEZINE = ("Laka", "Umerena", "Teška")
+DEMONSTRACIONI_VODICI = (
+    ("Milan", "Jovanović", "milan.jovanovic@example.com"),
+    ("Ana", "Nikolić", "ana.nikolic@example.com"),
+    ("Marko", "Petrović", "marko.petrovic@example.com"),
+    ("Jelena", "Pavlović", "jelena.pavlovic@example.com"),
+    ("Stefan", "Ilić", "stefan.ilic@example.com"),
+)
 
 
 # Uključivanje provere stranih ključeva za svaku SQLite konekciju
@@ -128,6 +138,28 @@ def seed_demo_organizer():
     db.session.commit()
 
 
+# Jednokratno idempotentno dodavanje pet demonstracionih vodiča
+def seed_demo_vodici():
+    # Provera po imenu i emailu sprečava dupliranje postojećih vodiča
+    for ime, prezime, email in DEMONSTRACIONI_VODICI:
+        existing = Vodic.query.filter(
+            Vodic.ime == ime,
+            Vodic.prezime == prezime,
+            Vodic.email == email,
+        ).first()
+        if existing is None:
+            db.session.add(
+                Vodic(
+                    ime=ime,
+                    prezime=prezime,
+                    email=email,
+                )
+            )
+
+    # Čuvanje novih vodiča bez menjanja već postojećih zapisa
+    db.session.commit()
+
+
 # Provera osnovnog formata email adrese
 def is_valid_email(email):
     # Email mora imati tekst pre i posle znaka @ i tačku u domenu
@@ -199,6 +231,12 @@ def validate_izlet_form(form_data):
     parsed_cena = None
     parsed_kapacitet = None
 
+    # Težina rute mora biti jedna od tri unapred dozvoljene vrednosti
+    if values["tezina_rute"] not in DOZVOLJENE_TEZINE:
+        errors.append(
+            "Težina rute mora biti Laka, Umerena ili Teška."
+        )
+
     if values["datum_odrzavanja"]:
         # Datum mora imati ispravan format i ne sme biti u prošlosti
         try:
@@ -237,6 +275,7 @@ def validate_izlet_form(form_data):
 # Priprema postojećih vrednosti za formu izmene
 def izlet_form_data(izlet):
     # Pretvaranje vrednosti modela u format koji HTML forma razume
+    vodic = izlet_vodic(izlet)
     return {
         "naziv": izlet.naziv,
         "opis": izlet.opis,
@@ -245,7 +284,28 @@ def izlet_form_data(izlet):
         "cena": str(izlet.cena),
         "datum_odrzavanja": izlet.datum_odrzavanja.isoformat(),
         "kapacitet": str(izlet.kapacitet),
+        "id_vodica": str(vodic.id_vodica) if vodic is not None else "",
     }
+
+
+# Preuzimanje jednog trenutno dodeljenog vodiča iz spojne tabele
+def izlet_vodic(izlet):
+    if len(izlet.vodici) == 0:
+        return None
+    if len(izlet.vodici) > 1:
+        # Pri održavanju podataka ne brišemo višak; prikazujemo prvog vodiča
+        return izlet.vodici[0]
+    return izlet.vodici[0]
+
+
+# Provera da organizator nije ručno poslao nepostojeći vodič
+def get_izabrani_vodic(form_data):
+    id_vodica = form_data.get("id_vodica", "").strip()
+    try:
+        id_vodica = int(id_vodica)
+    except ValueError:
+        return None
+    return db.session.get(Vodic, id_vodica)
 
 
 # Promena statusa samo kada je dozvoljen prelaz
@@ -524,6 +584,7 @@ def admin_izleti():
 def admin_izlet_novi():
     form_data = {}
     errors = []
+    vodici = db.session.scalars(db.select(Vodic).order_by(Vodic.prezime, Vodic.ime)).all()
 
     if request.method == "POST":
         # Validacija svih podataka pre pravljenja novog izleta
@@ -535,6 +596,11 @@ def admin_izlet_novi():
             parsed_cena,
             parsed_kapacitet,
         ) = validate_izlet_form(form_data)
+
+        # Vodič mora biti izabran i mora postojati u bazu
+        izabrani_vodic = get_izabrani_vodic(form_data)
+        if izabrani_vodic is None:
+            errors.append("Izaberite postojećeg vodiča.")
 
         if not errors:
             # Novi izlet se uvek čuva sa statusom „U pripremi”
@@ -550,6 +616,15 @@ def admin_izlet_novi():
             )
             # Novi izlet se dodaje tek nakon uspešne validacije
             db.session.add(izlet)
+            db.session.flush()
+
+            # Povezivanje izleta i vodiča kroz postojeću spojnu tabelu
+            db.session.add(
+                Vodic_izlet(
+                    id_vodica=izabrani_vodic.id_vodica,
+                    id_izleta=izlet.id_izleta,
+                )
+            )
 
             try:
                 # Čuvanje izleta; rollback vraća bazu u prethodno stanje
@@ -571,6 +646,8 @@ def admin_izlet_novi():
         is_edit=False,
         action_url=url_for("admin_izlet_novi"),
         price_locked=False,
+        vodici=vodici,
+        dozvoljene_tezine=DOZVOLJENE_TEZINE,
     )
 
 
@@ -579,10 +656,12 @@ def admin_izlet_novi():
 def admin_izlet_detalji(id):
     # Prikaz detalja izleta iz organizatorskog dela aplikacije
     izlet = db.get_or_404(Izlet, id)
+    vodic = izlet_vodic(izlet)
     return render_template(
         "izlet_detalji.html",
         izlet=izlet,
         is_admin=True,
+        vodic=vodic,
     )
 
 
@@ -597,6 +676,7 @@ def admin_izlet_izmena(id):
     current_status = izlet.status_izleta.naziv_statusa
     price_locked = current_status != "U pripremi"
     errors = []
+    vodici = db.session.scalars(db.select(Vodic).order_by(Vodic.prezime, Vodic.ime)).all()
 
     if request.method == "POST":
         # Provera novih vrednosti pre izmene postojećeg zapisa
@@ -608,6 +688,17 @@ def admin_izlet_izmena(id):
             parsed_cena,
             parsed_kapacitet,
         ) = validate_izlet_form(form_data)
+
+        # Provera da poslati vodič pripada jednom od dozvoljenih vodiča
+        izabrani_vodic = get_izabrani_vodic(form_data)
+        if izabrani_vodic is None:
+            errors.append("Izaberite postojećeg vodiča.")
+
+        # Ne uklanjamo više postojećih veza bez posebne potvrde
+        if izabrani_vodic is not None and len(izlet.vodici) > 1:
+            errors.append(
+                "Izlet ima više dodeljenih vodiča. Promena vodiča nije izvršena."
+            )
 
         # Cena ostaje nepromenjena nakon objavljivanja izleta
         if (
@@ -639,6 +730,22 @@ def admin_izlet_izmena(id):
             izlet.datum_odrzavanja = parsed_date
             izlet.kapacitet = parsed_kapacitet
 
+            # Jedan izlet može imati najviše jednu aktivnu vezu vodiča
+            existing_links = db.session.scalars(
+                db.select(Vodic_izlet).where(
+                    Vodic_izlet.id_izleta == izlet.id_izleta
+                )
+            ).all()
+            if len(existing_links) == 0:
+                db.session.add(
+                    Vodic_izlet(
+                        id_vodica=izabrani_vodic.id_vodica,
+                        id_izleta=izlet.id_izleta,
+                    )
+                )
+            elif len(existing_links) == 1:
+                existing_links[0].id_vodica = izabrani_vodic.id_vodica
+
             try:
                 # Potvrda svih izmena kao jedne promene
                 db.session.commit()
@@ -661,6 +768,8 @@ def admin_izlet_izmena(id):
         is_edit=True,
         action_url=url_for("admin_izlet_izmena", id=id),
         price_locked=price_locked,
+        vodici=vodici,
+        dozvoljene_tezine=DOZVOLJENE_TEZINE,
     )
 
 
@@ -788,11 +897,13 @@ def clan_izlet_detalji(id):
     if izlet.status_izleta.naziv_statusa != "Objavljen":
         abort(404)
 
+    vodic = izlet_vodic(izlet)
     return render_template(
         "izlet_detalji.html",
         izlet=izlet,
         slobodna_mesta=slobodna_mesta(izlet),
         is_admin=False,
+        vodic=vodic,
     )
 
 
@@ -1345,6 +1456,7 @@ with app.app_context():
     db.create_all()
     seed_initial_data()
     seed_demo_organizer()
+    seed_demo_vodici()
 
 
 if __name__ == "__main__":

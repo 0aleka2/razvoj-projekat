@@ -5,7 +5,7 @@
 
 <!-- Lista sadrži isključivo prijave koje pripadaju prijavljenom članu -->
 {% for prijava in prijave %}
-<article>
+<article class="lista-stavka">
     <h2>{{ prijava.izlet.naziv }}</h2>
     <p>Datum izleta:
         {{ prijava.izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}
@@ -24,6 +24,10 @@
     </ul>
 
     <p>Status: {{ prijava.status_prijave.naziv_statusa }}</p>
+    {% if prijava.status_prijave.naziv_statusa == "Otkazan" %}
+    <!-- Model ne čuva pouzdan uzrok otkazivanja, pa prikaz ostaje neutralan. -->
+    <p>Otkazana prijava. Status izleta: {{ prijava.izlet.status_izleta.naziv_statusa }}.</p>
+    {% endif %}
     {% set uplata = uplata_statusi[prijava.id_prijave] %}
     {% if uplata %}
     <!-- Prikaz postojeće uspešne uplate i rezultata refundacije -->

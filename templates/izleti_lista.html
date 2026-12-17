@@ -34,7 +34,7 @@
 
 <!-- Za svaki izlet se prikazuje odgovarajući detaljni prikaz prema ulozi. -->
 {% for izlet in izleti %}
-<article>
+<article class="lista-stavka">
     <h2>
         {% if is_admin %}
         <a href="{{ url_for('admin_izlet_detalji', id=izlet.id_izleta) }}">
@@ -48,6 +48,8 @@
     </h2>
     <p>Datum: {{ izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}</p>
     <p>Lokacija: {{ izlet.lokacija }}</p>
+    <p>Težina: {{ izlet.tezina_rute }}</p>
+    <p>Cena: {{ "%.2f"|format(izlet.cena) }} din</p>
     <p>Status: {{ izlet.status_izleta.naziv_statusa }}</p>
     <!-- Slobodna mesta se prikazuju članovima, ne organizatoru -->
     {% if not is_admin %}

@@ -6,6 +6,11 @@
 <p><strong>Status:</strong> {{ izlet.status_izleta.naziv_statusa }}</p>
 <p><strong>Opis:</strong> {{ izlet.opis }}</p>
 <p><strong>Težina rute:</strong> {{ izlet.tezina_rute }}</p>
+{% if vodic %}
+<p><strong>Vodič:</strong> {{ vodic.ime }} {{ vodic.prezime }}</p>
+{% else %}
+<p><strong>Vodič:</strong> Vodič nije dodeljen.</p>
+{% endif %}
 <p><strong>Lokacija:</strong> {{ izlet.lokacija }}</p>
 <p><strong>Cena:</strong> {{ "%.2f"|format(izlet.cena) }} din</p>
 <p><strong>Datum:</strong> {{ izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}</p>

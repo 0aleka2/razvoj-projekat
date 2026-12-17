@@ -19,9 +19,31 @@
     <label for="opis">Opis</label>
     <textarea id="opis" name="opis" required>{{ form_data.get('opis', '') }}</textarea>
 
-    <label for="tezina_rute">Težina rute</label>
-    <input id="tezina_rute" name="tezina_rute" type="text"
-           value="{{ form_data.get('tezina_rute', '') }}" required>
+    <div class="polje-grupa">
+        <label for="tezina_rute">Težina rute</label>
+        <select id="tezina_rute" name="tezina_rute" required>
+            <option value="">Izaberi težinu</option>
+            {% for tezina in dozvoljene_tezine %}
+            <option value="{{ tezina }}"
+                    {% if form_data.get('tezina_rute') == tezina %}selected{% endif %}>
+                {{ tezina }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="polje-grupa">
+        <label for="id_vodica">Vodič</label>
+        <select id="id_vodica" name="id_vodica" required>
+            <option value="">Izaberi vodiča</option>
+            {% for vodic in vodici %}
+            <option value="{{ vodic.id_vodica }}"
+                    {% if form_data.get('id_vodica')|int == vodic.id_vodica %}selected{% endif %}>
+                {{ vodic.ime }} {{ vodic.prezime }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
 
     <label for="lokacija">Lokacija</label>
     <input id="lokacija" name="lokacija" type="text"
