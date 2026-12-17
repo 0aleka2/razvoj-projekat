@@ -535,9 +535,10 @@ def organizator():
 @app.route("/organizator/izleti")
 @role_required("Organizator")
 def admin_izleti():
-    # Filtriranje i sortiranje izleta u organizatorskom prikazu
+    # Kombinovanje pretrage, statusa i sortiranja u organizatorskom prikazu
     status_filter = request.args.get("status", "")
     sort = request.args.get("sort", "asc")
+    search_query = request.args.get("naziv", "").strip()
 
     # Preuzimanje svih poznatih statusa radi provere filtera
     status_statement = db.select(Status_izleta).order_by(
@@ -554,8 +555,13 @@ def admin_izleti():
     if sort not in ("asc", "desc"):
         sort = "asc"
 
-    # Sastavljanje upita prema važećem statusu i izabranom redosledu
+    # Sastavljanje upita prema pretrazi, statusu i bezbednom redosledu
     statement = db.select(Izlet).join(Status_izleta)
+
+    if search_query:
+        statement = statement.where(
+            func.lower(Izlet.naziv).contains(search_query.lower())
+        )
 
     if status_filter:
         statement = statement.where(
@@ -576,6 +582,7 @@ def admin_izleti():
         status_filter=status_filter,
         sort=sort,
         is_admin=True,
+        search_query=search_query,
     )
 
 
@@ -864,14 +871,37 @@ def admin_izlet_realizuj(id):
 @app.route("/izleti")
 @role_required("Član")
 def clan_izleti():
-    # Preuzimanje objavljenih izleta dostupnih članovima
-    # Upit sakriva izlete u pripremi, otkazane i realizovane izlete
+    # Kombinovanje pretrage, težine i datuma samo za objavljene izlete
+    search_query = request.args.get("naziv", "").strip()
+    weight_filter = request.args.get("tezina", "")
+    sort = request.args.get("sort", "asc")
+
+    # Nevalidni parametri se vraćaju na podrazumevane vrednosti
+    if weight_filter not in DOZVOLJENE_TEZINE:
+        weight_filter = ""
+    if sort not in ("asc", "desc"):
+        sort = "asc"
+
+    # Obavezni uslov statusa sprečava prikaz bilo kog drugog izleta
     statement = (
         db.select(Izlet)
         .join(Status_izleta)
         .where(Status_izleta.naziv_statusa == "Objavljen")
-        .order_by(Izlet.datum_odrzavanja.asc())
     )
+
+    if search_query:
+        statement = statement.where(
+            func.lower(Izlet.naziv).contains(search_query.lower())
+        )
+
+    if weight_filter:
+        statement = statement.where(Izlet.tezina_rute == weight_filter)
+
+    if sort == "desc":
+        statement = statement.order_by(Izlet.datum_odrzavanja.desc())
+    else:
+        statement = statement.order_by(Izlet.datum_odrzavanja.asc())
+
     izleti = db.session.scalars(statement).all()
     # Izračunavanje mesta za svaki izlet bez trajne izmene kapaciteta
     slobodna_mesta_po_izletu = {
@@ -884,6 +914,10 @@ def clan_izleti():
         izleti=izleti,
         slobodna_mesta_po_izletu=slobodna_mesta_po_izletu,
         is_admin=False,
+        search_query=search_query,
+        weight_filter=weight_filter,
+        sort=sort,
+        dozvoljene_tezine=DOZVOLJENE_TEZINE,
     )
 
 

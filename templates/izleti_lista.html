@@ -5,6 +5,13 @@
 
 {% if is_admin %}
 <form method="get">
+    <div class="polje-grupa">
+        <label for="naziv">Pretraga po nazivu</label>
+        <input id="naziv" name="naziv" type="text"
+               value="{{ search_query }}" placeholder="Naziv izleta">
+    </div>
+
+    <div class="polje-grupa">
     <label for="status">Status</label>
     <select id="status" name="status">
         <option value="">Svi statusi</option>
@@ -15,21 +22,59 @@
         </option>
         {% endfor %}
     </select>
+    </div>
 
+    <div class="polje-grupa">
     <label for="sort">Sortiranje</label>
     <select id="sort" name="sort">
         <option value="asc" {% if sort == "asc" %}selected{% endif %}>
-            Datum rastuće
+            Najbliži datum prvo
         </option>
         <option value="desc" {% if sort == "desc" %}selected{% endif %}>
-            Datum opadajuće
+            Najdalji datum prvo
         </option>
     </select>
+    </div>
 
     <button type="submit">Prikaži</button>
 </form>
 
 <p><a href="{{ url_for('admin_izlet_novi') }}">Kreiraj novi izlet</a></p>
+{% else %}
+<form method="get">
+    <div class="polje-grupa">
+        <label for="naziv">Pretraga po nazivu</label>
+        <input id="naziv" name="naziv" type="text"
+               value="{{ search_query }}" placeholder="Naziv izleta">
+    </div>
+
+    <div class="polje-grupa">
+        <label for="tezina">Težina rute</label>
+        <select id="tezina" name="tezina">
+            <option value="">Sve težine</option>
+            {% for tezina in dozvoljene_tezine %}
+            <option value="{{ tezina }}"
+                    {% if weight_filter == tezina %}selected{% endif %}>
+                {{ tezina }}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="polje-grupa">
+        <label for="sort">Sortiranje</label>
+        <select id="sort" name="sort">
+            <option value="asc" {% if sort == "asc" %}selected{% endif %}>
+                Najbliži datum prvo
+            </option>
+            <option value="desc" {% if sort == "desc" %}selected{% endif %}>
+                Najdalji datum prvo
+            </option>
+        </select>
+    </div>
+
+    <button type="submit">Prikaži</button>
+</form>
 {% endif %}
 
 <!-- Za svaki izlet se prikazuje odgovarajući detaljni prikaz prema ulozi. -->
@@ -62,6 +107,6 @@
     {% endif %}
 </article>
 {% else %}
-<p>Nema izleta za prikaz.</p>
+<p>Nema izleta koji odgovaraju zadatim kriterijumima.</p>
 {% endfor %}
 {% endblock %}
