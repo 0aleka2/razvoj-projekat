@@ -272,22 +272,62 @@ def change_izlet_status(id, target_status, allowed_status):
                     Status_prijave.naziv_statusa == "Otkazan"
                 )
             ).first()
+            status_prijave_aktivne = (
+                "Na čekanju plaćanja",
+                "Prijavljen",
+            )
 
             if status_prijave_otkazana is None:
                 db.session.rollback()
                 abort(500)
 
-            # Otkazivanje izleta i svih aktivnih prijava čuva se zajedno
+            # Otkazivanje izleta obrađuje samo prijave koje su još aktivne
             prijave = db.session.scalars(
                 db.select(Prijava).where(
                     Prijava.id_izleta == id,
-                    Prijava.id_statusa_prijave
-                    != status_prijave_otkazana.id_statusa_prijave,
                 )
             ).all()
+
+            status_uplate_uspesna = db.session.scalars(
+                db.select(Status_uplate).where(
+                    Status_uplate.naziv_statusa == "Uspešna"
+                )
+            ).first()
+            status_ref_izvrsena = db.session.scalars(
+                db.select(Status_ref).where(
+                    Status_ref.naziv_statusa == "Izvršena"
+                )
+            ).first()
+
+            if status_uplate_uspesna is None or status_ref_izvrsena is None:
+                db.session.rollback()
+                abort(500)
+
             for prijava in prijave:
+                if (
+                    prijava.status_prijave.naziv_statusa
+                    not in status_prijave_aktivne
+                ):
+                    continue
+
+                # Aktivne prijave menja status i datum otkazivanja
                 prijava.status_prijave = status_prijave_otkazana
                 prijava.datum_otkazivanja = date.today()
+
+                # Sve uspešne uplate aktivnih prijava pri otkazivanju izleta
+                # automatski dobijaju izvršenu refundaciju bez obzira na rok
+                uplata = db.session.scalars(
+                    db.select(Uplata).where(
+                        Uplata.id_prijave == prijava.id_prijave,
+                        Uplata.id_statusa_uplate
+                        == status_uplate_uspesna.id_statusa_uplate,
+                    )
+                ).first()
+                if (
+                    uplata is not None
+                    and uplata.status_ref.naziv_statusa != "Izvršena"
+                ):
+                    uplata.status_ref = status_ref_izvrsena
 
         izlet.status_izleta = novi_status
         db.session.commit()
@@ -972,7 +1012,34 @@ def clan_moje_prijave():
     )
     prijave = db.session.scalars(statement).all()
 
-    return render_template("moje_prijave.html", prijave=prijave)
+    # Prikupljanje statusa uplate i refundacije za svaku prijavu
+    uplata_statusi = {}
+    moze_se_otkazati = set()
+    for prijava in prijave:
+        uplata = db.session.scalars(
+            db.select(Uplata)
+            .join(Status_uplate)
+            .where(
+                Uplata.id_prijave == prijava.id_prijave,
+                Status_uplate.naziv_statusa == "Uspešna",
+            )
+        ).first()
+        uplata_statusi[prijava.id_prijave] = uplata
+
+        if (
+            prijava.status_prijave.naziv_statusa
+            in ("Na čekanju plaćanja", "Prijavljen")
+            and prijava.izlet.status_izleta.naziv_statusa == "Objavljen"
+            and prijava.izlet.datum_odrzavanja >= date.today()
+        ):
+            moze_se_otkazati.add(prijava.id_prijave)
+
+    return render_template(
+        "moje_prijave.html",
+        prijave=prijave,
+        uplata_statusi=uplata_statusi,
+        moze_se_otkazati=moze_se_otkazati,
+    )
 
 
 # Provera da li je za prijavu već evidentirana uspešna uplata
@@ -987,6 +1054,150 @@ def prijava_ima_uspesnu_uplatu(id_prijave):
         )
     )
     return db.session.scalar(statement) is not None
+
+
+@app.route(
+    "/moje-prijave/<int:id>/otkazivanje",
+    methods=["GET", "POST"],
+)
+@role_required("Član")
+def clan_prijava_otkazivanje(id):
+    if request.method == "POST":
+        try:
+            # Zaključavanje transakcije sprečava trku sa otkazivanjem izleta
+            db.session.execute(text("BEGIN IMMEDIATE"))
+
+            # Član može otkazati isključivo prijavu koju je sam podneo
+            prijava = db.session.scalars(
+                db.select(Prijava).where(
+                    Prijava.id_prijave == id,
+                    Prijava.id_korisnika == session.get("korisnik_id"),
+                )
+            ).first()
+
+            if prijava is None:
+                db.session.rollback()
+                abort(404)
+
+            if prijava.status_prijave.naziv_statusa == "Otkazan":
+                db.session.rollback()
+                flash("Prijava je već otkazana.", "error")
+                return redirect(url_for("clan_moje_prijave"), code=303)
+
+            if (
+                prijava.status_prijave.naziv_statusa
+                not in ("Na čekanju plaćanja", "Prijavljen")
+                or prijava.izlet.status_izleta.naziv_statusa != "Objavljen"
+                or prijava.izlet.datum_odrzavanja < date.today()
+            ):
+                db.session.rollback()
+                flash("Prijava se ne može otkazati.", "error")
+                return redirect(url_for("clan_moje_prijave"), code=303)
+
+            status_otkazana = db.session.scalars(
+                db.select(Status_prijave).where(
+                    Status_prijave.naziv_statusa == "Otkazan"
+                )
+            ).first()
+            if status_otkazana is None:
+                db.session.rollback()
+                abort(500)
+
+            # Računanje broja dana do održavanja izleta
+            broj_dana = (
+                prijava.izlet.datum_odrzavanja - date.today()
+            ).days
+
+            # Tačno 14 dana ili više ostavlja pravo na refundaciju
+            ima_pravo_na_refundaciju = broj_dana >= 14
+
+            uplata = db.session.scalars(
+                db.select(Uplata)
+                .join(Status_uplate)
+                .where(
+                    Uplata.id_prijave == prijava.id_prijave,
+                    Status_uplate.naziv_statusa == "Uspešna",
+                )
+            ).first()
+
+            if uplata is not None and ima_pravo_na_refundaciju:
+                status_ref_izvrsena = db.session.scalars(
+                    db.select(Status_ref).where(
+                        Status_ref.naziv_statusa == "Izvršena"
+                    )
+                ).first()
+                if status_ref_izvrsena is None:
+                    db.session.rollback()
+                    abort(500)
+
+                # Uplata ostaje uspešna, a status refundacije postaje Izvršena
+                if uplata.status_ref.naziv_statusa != "Izvršena":
+                    uplata.status_ref = status_ref_izvrsena
+
+            # Potvrđena ili neplaćena prijava prelazi u stanje otkazano
+            prijava.status_prijave = status_otkazana
+            prijava.datum_otkazivanja = date.today()
+
+            # Čuvanje otkazivanja i eventualne refundacije zajedno
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            raise
+
+        if uplata is not None and ima_pravo_na_refundaciju:
+            flash(
+                "Prijava je otkazana i celokupan iznos je refundiran.",
+                "success",
+            )
+        elif uplata is not None:
+            flash(
+                "Prijava je otkazana bez prava na refundaciju.",
+                "success",
+            )
+        else:
+            flash("Prijava je otkazana.", "success")
+
+        return redirect(url_for("clan_moje_prijave"), code=303)
+
+    # Provera vlasnika i uslova aktivne prijave na stranici potvrde
+    prijava = db.session.scalars(
+        db.select(Prijava).where(
+            Prijava.id_prijave == id,
+            Prijava.id_korisnika == session.get("korisnik_id"),
+        )
+    ).first()
+    if prijava is None:
+        abort(404)
+
+    if (
+        prijava.status_prijave.naziv_statusa == "Otkazan"
+        or prijava.status_prijave.naziv_statusa
+        not in ("Na čekanju plaćanja", "Prijavljen")
+        or prijava.izlet.status_izleta.naziv_statusa != "Objavljen"
+        or prijava.izlet.datum_odrzavanja < date.today()
+    ):
+        flash("Prijava se ne može otkazati.", "error")
+        return redirect(url_for("clan_moje_prijave"), code=303)
+
+    uplata = db.session.scalars(
+        db.select(Uplata)
+        .join(Status_uplate)
+        .where(
+            Uplata.id_prijave == prijava.id_prijave,
+            Status_uplate.naziv_statusa == "Uspešna",
+        )
+    ).first()
+    broj_dana = (
+        prijava.izlet.datum_odrzavanja - date.today()
+    ).days
+    ima_pravo_na_refundaciju = uplata is not None and broj_dana >= 14
+
+    return render_template(
+        "otkazivanje_prijave.html",
+        prijava=prijava,
+        uplata=uplata,
+        ima_pravo_na_refundaciju=ima_pravo_na_refundaciju,
+    )
 
 
 @app.route(

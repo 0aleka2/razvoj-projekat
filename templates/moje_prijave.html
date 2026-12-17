@@ -24,6 +24,18 @@
     </ul>
 
     <p>Status: {{ prijava.status_prijave.naziv_statusa }}</p>
+    {% set uplata = uplata_statusi[prijava.id_prijave] %}
+    {% if uplata %}
+    <!-- Prikaz postojeće uspešne uplate i rezultata refundacije -->
+    <p>Status plaćanja: {{ uplata.status_uplate.naziv_statusa }}</p>
+    {% if uplata.status_ref.naziv_statusa == "Izvršena" %}
+    <p>Status refundacije: Refundirano</p>
+    {% elif prijava.status_prijave.naziv_statusa == "Otkazan" %}
+    <p>Status refundacije: Bez prava na refundaciju</p>
+    {% else %}
+    <p>Status refundacije: {{ uplata.status_ref.naziv_statusa }}</p>
+    {% endif %}
+    {% endif %}
     <p>Ukupno za plaćanje:
         {{ "%.2f"|format(prijava.izlet.cena * prijava.broj_ucesnika) }} din
     </p>
@@ -34,6 +46,15 @@
     <p>
         <a href="{{ url_for('clan_prijava_placanje', id=prijava.id_prijave) }}">
             Plati
+        </a>
+    </p>
+    {% endif %}
+
+    <!-- Samo aktivna prijava na objavljenom i budućem izletu može se otkazati -->
+    {% if prijava.id_prijave in moze_se_otkazati %}
+    <p>
+        <a href="{{ url_for('clan_prijava_otkazivanje', id=prijava.id_prijave) }}">
+            Otkaži prijavu
         </a>
     </p>
     {% endif %}
