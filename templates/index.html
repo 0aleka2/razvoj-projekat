@@ -4,9 +4,9 @@
 <!-- Početna poruka zavisi od sesije; otvaranje stranice ne menja prijavu korisnika. -->
 {% if session.get('korisnik_id') %}
 <h1>Dobro došli, {{ session.get('ime') }}!</h1>
-{% if session.get('uloga') == 'Član' %}
+{% if session.get('id_uloge') == 1 %}
 <p>Prijavljeni ste kao član. Izlete i svoje prijave možete otvoriti iz navigacije.</p>
-{% elif session.get('uloga') == 'Organizator' %}
+{% elif session.get('id_uloge') == 2 %}
 <p>Prijavljeni ste kao organizator. Izlete možete uređivati iz navigacije.</p>
 {% endif %}
 {% else %}

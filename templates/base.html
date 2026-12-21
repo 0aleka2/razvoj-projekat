@@ -12,11 +12,12 @@
             <a href="{{ url_for('index') }}">Početna</a>
             <!-- Linkovi se menjaju prema tome da li je korisnik prijavljen i kojoj ulozi pripada. -->
             {% if session.get('korisnik_id') %}
-                <span>{{ session.get('ime') }} ({{ session.get('uloga') }})</span>
-                {% if session.get('uloga') == 'Član' %}
+                {% if session.get('id_uloge') == 1 %}
+                <span>{{ session.get('ime') }} (Član)</span>
                     <a href="{{ url_for('clan_izleti') }}">Izleti</a>
                     <a href="{{ url_for('clan_moje_prijave') }}">Moje prijave</a>
-                {% elif session.get('uloga') == 'Organizator' %}
+                {% elif session.get('id_uloge') == 2 %}
+                <span>{{ session.get('ime') }} (Organizator)</span>
                     <a href="{{ url_for('admin_izleti') }}">Upravljanje izletima</a>
                     <a href="{{ url_for('admin_izvestaji') }}">Izveštaji</a>
                 {% endif %}
