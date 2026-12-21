@@ -1,8 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>Početna stranica člana</h1>
-<p>Uspešno ste prijavljeni kao član.</p>
+<h1>Dobro došli, {{ session.get('ime') }}!</h1>
 <p><a href="{{ url_for('clan_izleti') }}">Pregled objavljenih izleta</a></p>
 <p><a href="{{ url_for('clan_moje_prijave') }}">Moje prijave</a></p>
 {% endblock %}

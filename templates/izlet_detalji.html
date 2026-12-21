@@ -9,7 +9,7 @@
 {% if vodic %}
 <p><strong>Vodič:</strong> {{ vodic.ime }} {{ vodic.prezime }}</p>
 {% else %}
-<p><strong>Vodič:</strong> Vodič nije dodeljen.</p>
+<p><strong>Vodič:</strong> Vodič još nije izabran.</p>
 {% endif %}
 <p><strong>Lokacija:</strong> {{ izlet.lokacija }}</p>
 <p><strong>Cena:</strong> {{ "%.2f"|format(izlet.cena) }} din</p>

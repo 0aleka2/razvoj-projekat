@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>{% if is_edit %}Izmena izleta{% else %}Kreiranje izleta{% endif %}</h1>
+<h1>{% if is_edit %}Izmena izleta{% else %}Novi izlet{% endif %}</h1>
 
 <!-- Prikaz svih grešaka vraćenih nakon serverske validacije. -->
 {% for error in errors %}

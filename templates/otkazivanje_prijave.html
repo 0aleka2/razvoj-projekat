@@ -14,11 +14,11 @@
 
 <!-- Server određuje pravo na refundaciju na osnovu broja preostalih dana. -->
 {% if ima_pravo_na_refundaciju %}
-<p>Imate pravo na refundaciju. Celokupan iznos uspešne uplate biće refundiran.</p>
+<p>Prijava se može otkazati. Celokupan iznos uspešne uplate biće vraćen.</p>
 {% elif uplata %}
-<p>Upozorenje: prijava je otkazana bez povraćaja novca jer do izleta ostaje manje od 14 dana.</p>
+<p>Prijava se može otkazati, ali novac se ne vraća jer do izleta ostaje manje od 14 dana.</p>
 {% else %}
-<p>Prijava nije bila plaćena, pa neće biti kreirana refundacija.</p>
+<p>Prijava nije plaćena, pa nema povraćaja novca.</p>
 {% endif %}
 
 <form method="post"

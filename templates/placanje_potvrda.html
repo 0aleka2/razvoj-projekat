@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>Potvrda simuliranog plaćanja</h1>
+<h1>Potvrda plaćanja</h1>
 
 <p><strong>Izlet:</strong> {{ prijava.izlet.naziv }}</p>
 <p><strong>Datum održavanja:</strong>
@@ -12,7 +12,7 @@
     {{ "%.2f"|format(prijava.izlet.cena) }} RSD
 </p>
 <p><strong>Ukupan iznos:</strong> {{ "%.2f"|format(iznos) }} RSD</p>
-<p>Ovo je simulacija uspešnog plaćanja. Podaci kartice se ne traže.</p>
+<p>Plaćanje je simulirano. Podaci kartice nisu potrebni.</p>
 
 <!-- Iznos se ne šalje iz forme; server ga ponovo računa iz baze. -->
 <form method="post"

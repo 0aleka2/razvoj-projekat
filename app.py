@@ -98,7 +98,7 @@ def validate_izlet_form(form_data):
             errors.append("Datum održavanja nije ispravan.")
         else:
             if parsed_date < date.today():
-                errors.append("Datum održavanja mora biti danas ili u budućnosti.")
+                errors.append("Izaberite datum koji nije u prošlosti.")
 
     if values["cena"]:
         try:
@@ -148,7 +148,7 @@ def change_izlet_status(id, novi_status_id, dozvoljeni_status_id):
     izlet = db.get_or_404(Izlet, id)
 
     if izlet.id_statusa_izleta != dozvoljeni_status_id:
-        flash("Promena statusa nije dozvoljena.", "error")
+        flash("Izlet se ne može promeniti u ovaj status.", "error")
         return redirect(url_for("admin_izlet_detalji", id=id), code=303)
 
     try:
@@ -187,7 +187,7 @@ def change_izlet_status(id, novi_status_id, dozvoljeni_status_id):
         4: "Realizovan",
     }
     flash(
-        f"Izlet je promenjen u status „{nazivi[novi_status_id]}”.",
+        f"Izlet je sada „{nazivi[novi_status_id]}”.",
         "success",
     )
     return redirect(url_for("admin_izlet_detalji", id=id), code=303)
@@ -208,7 +208,7 @@ def register():
         lozinka = request.form.get("lozinka", "")
 
         if not ime or not prezime or not email or not lozinka:
-            flash("Sva polja su obavezna.", "error")
+            flash("Popunite sva obavezna polja.", "error")
         else:
             # Registracija se proverava prema e-mail adresi u bazi
             postoji = db.session.scalar(
@@ -232,7 +232,7 @@ def register():
                     db.session.rollback()
                     flash("Email adresa je već registrovana.", "error")
                 else:
-                    flash("Registracija je uspešna. Sada se možete prijaviti.", "success")
+                    flash("Nalog je kreiran. Možete se prijaviti.", "success")
                     return redirect(url_for("login"))
 
     return render_template("register.html")
@@ -254,7 +254,7 @@ def login():
                 korisnik is None
                 or not check_password_hash(korisnik.lozinka, lozinka)
             ):
-                flash("Neispravna email adresa ili lozinka.", "error")
+                flash("Email adresa ili lozinka nisu ispravni.", "error")
             else:
                 # U sesiju se čuvaju identitet i identifikator uloge
                 session.clear()
@@ -574,14 +574,14 @@ def admin_izlet_brisanje(id):
 
     izlet = db.get_or_404(Izlet, id)
     if izlet.id_statusa_izleta != 1:
-        flash("Fizički se može obrisati samo izlet u statusu „U pripremi”.", "error")
+        flash("Obrisati se može samo izlet koji još uvek nije objavljen.", "error")
         return redirect(url_for("admin_izlet_detalji", id=id), code=303)
 
     linked_prijava = db.session.scalars(
         db.select(Prijava).where(Prijava.id_izleta == id)
     ).first()
     if linked_prijava is not None:
-        flash("Izlet nije obrisan jer ima povezane prijave.", "error")
+        flash("Izlet ima prijave, pa se ne može obrisati.", "error")
         return redirect(url_for("admin_izlet_detalji", id=id), code=303)
 
     if request.method == "POST":
@@ -590,9 +590,9 @@ def admin_izlet_brisanje(id):
             db.session.commit()
         except SQLAlchemyError:
             db.session.rollback()
-            flash("Izlet nije obrisan.", "error")
+            flash("Izlet nije obrisan. Pokušajte ponovo.", "error")
         else:
-            flash("Izlet je fizički obrisan.", "success")
+            flash("Izlet je obrisan.", "success")
             return redirect(url_for("admin_izleti"), code=303)
 
     return render_template(
@@ -705,7 +705,7 @@ def clan_izlet_prijava(id):
 
     slobodna = slobodna_mesta(izlet)
     if slobodna <= 0:
-        flash("Izlet je popunjen i trenutno ne prima prijave.", "error")
+        flash("Na ovom izletu nema više slobodnih mesta.", "error")
         return redirect(url_for("clan_izlet_detalji", id=id), code=303)
 
     participant_count = None
@@ -727,7 +727,7 @@ def clan_izlet_prijava(id):
                 participant_count = None
             elif participant_count > slobodna:
                 errors.append(
-                    "Broj učesnika je veći od trenutno slobodnih mesta."
+                    "Izabrali ste više učesnika nego što ima slobodnih mesta."
                 )
                 participant_count = None
             else:
@@ -746,7 +746,7 @@ def clan_izlet_prijava(id):
                 participant_count = None
             elif participant_count > slobodna:
                 errors.append(
-                    "Broj učesnika je veći od trenutno slobodnih mesta."
+                    "Izabrali ste više učesnika nego što ima slobodnih mesta."
                 )
                 participant_count = None
             elif not (
@@ -754,7 +754,7 @@ def clan_izlet_prijava(id):
                 == len(emails) == participant_count
             ):
                 # Neispravan broj podataka vraća formu na prvi korak
-                errors.append("Podaci za učesnike nisu potpuni.")
+                errors.append("Nisu popunjeni podaci za sve učesnike.")
                 participant_count = None
             else:
                 for index in range(participant_count):
@@ -772,7 +772,7 @@ def clan_izlet_prijava(id):
                         or not participant["email"]
                     ):
                         errors.append(
-                            f"Unesite ime, prezime i email za učesnika "
+                            f"Popunite ime, prezime i email za učesnika "
                             f"{index + 1}."
                         )
 
@@ -783,7 +783,7 @@ def clan_izlet_prijava(id):
                 )
                 if korisnik is None:
                     session.clear()
-                    flash("Prijavite se ponovo kao član.", "error")
+                    flash("Prijavite se ponovo da nastavite.", "error")
                     return redirect(url_for("login"), code=303)
 
                 prijava = Prijava(
@@ -807,7 +807,7 @@ def clan_izlet_prijava(id):
                 except SQLAlchemyError:
                     db.session.rollback()
                     raise
-                flash("Prijava je sačuvana i čeka uplatu.", "success")
+                flash("Prijava je poslata i čeka uplatu.", "success")
                 return redirect(url_for("clan_moje_prijave"), code=303)
         else:
             errors.append("Zahtev za prijavu nije ispravan.")
@@ -830,12 +830,44 @@ def clan_moje_prijave():
     if session.get("id_uloge") != 1:
         abort(403)
 
-    prijave = db.session.scalars(
+    # Čitanje i proveravanje kriterijuma pretrage prijava
+    search_query = request.args.get("naziv", "").strip()
+    status_filter = request.args.get("status", "")
+    sort = request.args.get("sort", "asc")
+
+    if status_filter not in ("", "1", "2", "3"):
+        status_filter = ""
+    if sort not in ("asc", "desc"):
+        sort = "asc"
+
+    statement = (
         db.select(Prijava)
         .where(Prijava.id_korisnika == session.get("korisnik_id"))
         .join(Izlet)
-        .order_by(Izlet.datum_odrzavanja.asc(), Prijava.datum_prijave.desc())
-    ).all()
+    )
+
+    if search_query:
+        statement = statement.where(
+            func.lower(Izlet.naziv).contains(search_query.lower())
+        )
+
+    if status_filter:
+        statement = statement.where(
+            Prijava.id_statusa_prijave == int(status_filter)
+        )
+
+    if sort == "desc":
+        statement = statement.order_by(
+            Izlet.datum_odrzavanja.desc(),
+            Prijava.datum_prijave.desc(),
+        )
+    else:
+        statement = statement.order_by(
+            Izlet.datum_odrzavanja.asc(),
+            Prijava.datum_prijave.desc(),
+        )
+
+    prijave = db.session.scalars(statement).all()
 
     uplata_statusi = {}
     moze_se_otkazati = set()
@@ -859,6 +891,9 @@ def clan_moje_prijave():
         prijave=prijave,
         uplata_statusi=uplata_statusi,
         moze_se_otkazati=moze_se_otkazati,
+        search_query=search_query,
+        status_filter=status_filter,
+        sort=sort,
     )
 
 
@@ -896,9 +931,9 @@ def clan_prijava_otkazivanje(id):
         or prijava.izlet.datum_odrzavanja < date.today()
     ):
         if request.method == "POST":
-            flash("Prijava se ne može otkazati.", "error")
+            flash("Ovu prijavu trenutno ne možete otkazati.", "error")
         else:
-            flash("Prijava se ne može otkazati.", "error")
+            flash("Ovu prijavu trenutno ne možete otkazati.", "error")
         return redirect(url_for("clan_moje_prijave"), code=303)
 
     if request.method == "POST":
@@ -915,12 +950,12 @@ def clan_prijava_otkazivanje(id):
 
         if ima_pravo:
             flash(
-                "Prijava je otkazana i celokupan iznos je refundiran.",
+                "Prijava je otkazana. Celokupan iznos je vraćen.",
                 "success",
             )
         elif uplata is not None:
             flash(
-                "Prijava je otkazana bez prava na refundaciju.",
+                "Prijava je otkazana bez povraćaja novca.",
                 "success",
             )
         else:
@@ -952,11 +987,11 @@ def clan_prijava_placanje(id):
         abort(404)
 
     if prijava.izlet.id_statusa_izleta != 2:
-        flash("Plaćanje je moguće samo za objavljen izlet.", "error")
+        flash("Možete platiti samo prijavu za objavljen izlet.", "error")
         return redirect(url_for("clan_moje_prijave"), code=303)
 
     if prijava.id_statusa_prijave != 1:
-        flash("Ova prijava više ne može da se plati.", "error")
+        flash("Ova prijava je već plaćena ili otkazana.", "error")
         return redirect(url_for("clan_moje_prijave"), code=303)
 
     iznos = prijava.izlet.cena * prijava.broj_ucesnika
@@ -964,10 +999,7 @@ def clan_prijava_placanje(id):
     if request.method == "POST":
         mesta = slobodna_mesta(prijava.izlet)
         if prijava.broj_ucesnika > mesta:
-            flash(
-                "Nema dovoljno slobodnih mesta za potvrdu ove prijave.",
-                "error",
-            )
+            flash("Izlet nema dovoljno slobodnih mesta za ovu prijavu.", "error")
             return redirect(url_for("clan_moje_prijave"), code=303)
 
         try:
@@ -986,7 +1018,7 @@ def clan_prijava_placanje(id):
             raise
 
         flash(
-            "Simulirano plaćanje je uspešno. Prijava je potvrđena.",
+            "Plaćanje je uspelo. Vaša prijava je sada potvrđena.",
             "success",
         )
         return redirect(url_for("clan_moje_prijave"), code=303)

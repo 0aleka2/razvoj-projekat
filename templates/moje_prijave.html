@@ -3,6 +3,31 @@
 {% block content %}
 <h1>Moje prijave</h1>
 
+<form method="get" class="filter-form">
+    <div class="polje-grupa">
+        <label for="naziv">Pretraži izlete</label>
+        <input id="naziv" name="naziv" type="text"
+               value="{{ search_query }}" placeholder="Naziv izleta">
+    </div>
+    <div class="polje-grupa">
+        <label for="status">Status prijave</label>
+        <select id="status" name="status">
+            <option value="" {% if status_filter == "" %}selected{% endif %}>Sve prijave</option>
+            <option value="1" {% if status_filter == "1" %}selected{% endif %}>Na čekanju plaćanja</option>
+            <option value="2" {% if status_filter == "2" %}selected{% endif %}>Prijavljen</option>
+            <option value="3" {% if status_filter == "3" %}selected{% endif %}>Otkazan</option>
+        </select>
+    </div>
+    <div class="polje-grupa">
+        <label for="sort">Datum održavanja</label>
+        <select id="sort" name="sort">
+            <option value="asc" {% if sort == "asc" %}selected{% endif %}>Najbliži datum prvo</option>
+            <option value="desc" {% if sort == "desc" %}selected{% endif %}>Najdalji datum prvo</option>
+        </select>
+    </div>
+    <button type="submit">Prikaži</button>
+</form>
+
 <!-- Lista sadrži isključivo prijave koje pripadaju prijavljenom članu -->
 {% for prijava in prijave %}
 <article class="lista-stavka">
@@ -24,6 +49,13 @@
     </ul>
 
     <p>Status: {{ prijava.status_prijave.naziv_statusa }}</p>
+    <p>Datum otkazivanja:
+        {% if prijava.id_statusa_prijave == 3 and prijava.datum_otkazivanja %}
+            {{ prijava.datum_otkazivanja.strftime("%d.%m.%Y") }}
+        {% else %}
+            -
+        {% endif %}
+    </p>
     {% if prijava.status_prijave.naziv_statusa == "Otkazan" %}
     <!-- Model ne čuva pouzdan uzrok otkazivanja, pa prikaz ostaje neutralan. -->
     <p>Otkazana prijava. Status izleta: {{ prijava.izlet.status_izleta.naziv_statusa }}.</p>
@@ -35,7 +67,7 @@
     {% if uplata.status_ref.naziv_statusa == "Izvršena" %}
     <p>Status refundacije: Refundirano</p>
     {% elif prijava.status_prijave.naziv_statusa == "Otkazan" %}
-    <p>Status refundacije: Bez prava na refundaciju</p>
+    <p>Status refundacije: Otkazano bez povraćaja novca</p>
     {% else %}
     <p>Status refundacije: {{ uplata.status_ref.naziv_statusa }}</p>
     {% endif %}
@@ -64,6 +96,6 @@
     {% endif %}
 </article>
 {% else %}
-<p>Još nemate prijava na izlete.</p>
+<p>Nema prijava koje odgovaraju zadatim kriterijumima.</p>
 {% endfor %}
 {% endblock %}
