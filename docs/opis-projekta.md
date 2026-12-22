@@ -1,50 +1,15 @@
-# Informacioni sistem planinarskog društva
+# Opis projekta
 
-## 1. Opis sistema
+Aplikacija je namenjena planinarskom društvu. Organizator upravlja izletima, dok članovi mogu da pregledaju ponudu, prijave sebe ili grupu učesnika, plate izlet i po potrebi otkažu prijavu. Organizatoru su dostupni i izveštaji o popunjenosti izleta i finansijskim rezultatima.
 
-Aplikacija je namenjena upravljanju izletima planinarskog društva. Omogućava organizatorima kreiranje i upravljanje izletima, a članovima pregled dostupnih izleta, prijavljivanje i plaćanje.
+## Povezanost sa dijagramima
 
-## 2. Korisnici sistema
+| Proces | Funkcionalnosti | Glavne tabele |
+| --- | --- | --- |
+| 1. Upravljanje korisničkim nalozima | Registracija i prijavljivanje | Korisnik, Uloga |
+| 2. Upravljanje izletima i prijavama | Kreiranje i izmena izleta, pregled, prijava i otkazivanje | Izlet, Vodic, Prijava, Ucesnik i njihove povezane tabele |
+| 3. Upravljanje finansijskim transakcijama | Plaćanje i refundacija | Uplata, Status_uplate, Status_ref |
 
-**Organizator**
-- Prijavljivanje na sistem.
-- Kreiranje i objavljivanje izleta.
-- Pregled i ažuriranje izleta.
-- Brisanje izleta kada je to poslovno dozvoljeno.
-- Pregled prijava članova.
+Baza je zasnovana na priloženom ER modelu i koristi sve njegove tabele. Svakom izletu dodeljuje se jedan vodič, dok jedna prijava može imati više učesnika.
 
-**Član**
-- Registracija i prijavljivanje na sistem.
-- Pregled i pretraga dostupnih izleta.
-- Pojedinačno i grupno prijavljivanje na izlet.
-- Simulacija kartičnog plaćanja.
-- Pregled statusa prijave.
-
-## 3. Osnovni poslovni tok
-
-1. Organizator kreira i objavljuje izlet.
-2. Član pregleda dostupne izlete.
-3. Član kreira prijavu za izabrani izlet.
-4. Sistem proverava raspoloživost mesta i obračunava cenu.
-5. Član izvršava simulirano kartično plaćanje.
-6. Nakon uspešne uplate punog iznosa, sistem potvrđuje prijavu.
-
-## 4. Osnovna poslovna pravila
-
-- Prijavljivanje je moguće samo na objavljene izlete.
-- Broj prijavljenih učesnika ne sme premašiti kapacitet izleta.
-- Cena izleta se ne menja nakon objavljivanja.
-- Ukupna cena prijave izračunava se na osnovu cene po osobi i broja učesnika.
-- Izlet se može fizički obrisati samo dok je u pripremi i nema prijava.
-
-## 5. Tehnologije
-
-- Python i Flask — serverska logika.
-- HTML i Jinja2 — korisnički interfejs.
-- SQLAlchemy — rad sa relacionom bazom.
-- SQLite — baza podataka.
-- Git i GitHub — praćenje razvoja i verzija aplikacije.
-
-## 6. Obim prve verzije
-
-Prva verzija obuhvata osnovni tok od kreiranja izleta do potvrđivanja prijave i plaćanja. Naprednije funkcionalnosti, poput refundacija, mogu se realizovati u kasnijim fazama.
+Detaljna poslovna pravila i uputstvo za pokretanje nalaze se u [poslovna-pravila.md](poslovna-pravila.md) i [README.md](../README.md).
