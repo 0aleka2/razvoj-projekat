@@ -1,17 +1,33 @@
 {% extends "base.html" %}
 
 {% block content %}
-<!-- Početna poruka zavisi od sesije; otvaranje stranice ne menja prijavu korisnika. -->
 {% if session.get('korisnik_id') %}
-<h1>Dobro došli, {{ session.get('ime') }}!</h1>
-{% if session.get('id_uloge') == 1 %}
-<p>Prijavljeni ste kao član. Izlete i svoje prijave možete otvoriti iz navigacije.</p>
-{% elif session.get('id_uloge') == 2 %}
-<p>Prijavljeni ste kao organizator. Izlete možete uređivati iz navigacije.</p>
-{% endif %}
+<section class="welcome-card">
+    <h1>Dobro došli, {{ session.get('ime') }}!</h1>
+    {% if session.get('id_uloge') == 1 %}
+    <p>Izaberite izlet i pogledajte svoje prijave.</p>
+    <div class="button-row">
+        <a class="button button-primary" href="{{ url_for('clan_izleti') }}">Pregled izleta</a>
+        <a class="button button-secondary" href="{{ url_for('clan_moje_prijave') }}">Moje prijave</a>
+    </div>
+    {% elif session.get('id_uloge') == 2 %}
+    <p>Upravljajte izletima i pogledajte statistiku društva.</p>
+    <div class="button-row">
+        <a class="button button-primary" href="{{ url_for('admin_izleti') }}">Upravljanje izletima</a>
+        <a class="button button-secondary" href="{{ url_for('admin_izvestaji') }}">Izveštaji</a>
+    </div>
+    {% endif %}
+</section>
 {% else %}
-<h1>Planinarsko društvo</h1>
-<p>Dobro došli! Pridružite nam se u narednoj planinarskoj avanturi.</p>
-<p><a href="{{ url_for('login') }}">Prijavljivanje</a></p>
+<section class="hero">
+    <div class="hero-content">
+        <h1>Avantura počinje u prirodi.</h1>
+        <p>Otkrijte nove planinske staze i pridružite se zajednici koja voli prirodu.</p>
+        <div class="button-row">
+            <a class="button button-primary" href="{{ url_for('login') }}">Prijava</a>
+            <a class="button button-light" href="{{ url_for('register') }}">Registracija</a>
+        </div>
+    </div>
+</section>
 {% endif %}
 {% endblock %}

@@ -4,8 +4,8 @@
 <h1>Izveštaji</h1>
 
 <section class="izvestaj-sekcija">
-    <h2>Opšta statistika</h2>
-    <div class="stat-grid">
+    <h2>Operativni podaci</h2>
+    <div class="stat-grid operational-stat-grid">
         <article class="stat-card">
             Ukupno izleta
             <strong>{{ ukupan_broj_izleta }}</strong>
@@ -26,19 +26,19 @@
 </section>
 
 <section class="izvestaj-sekcija">
-    <h2>Finansijski pregled</h2>
-    <div class="stat-grid">
+    <h2>Finansijski podaci</h2>
+    <div class="stat-grid financial-stat-grid">
         <article class="stat-card">
             Ukupno naplaćeno
-            <strong>{{ "%.2f"|format(ukupno_naplaceno) }} RSD</strong>
+            <strong>{{ "{:,.2f}".format(ukupno_naplaceno)|replace(",", "§")|replace(".", ",")|replace("§", ".") }} RSD</strong>
         </article>
         <article class="stat-card">
             Ukupno refundirano
-            <strong>{{ "%.2f"|format(ukupno_refundirano) }} RSD</strong>
+            <strong>{{ "{:,.2f}".format(ukupno_refundirano)|replace(",", "§")|replace(".", ",")|replace("§", ".") }} RSD</strong>
         </article>
         <article class="stat-card">
             Neto naplaćeno
-            <strong>{{ "%.2f"|format(neto_naplaceno) }} RSD</strong>
+            <strong>{{ "{:,.2f}".format(neto_naplaceno)|replace(",", "§")|replace(".", ",")|replace("§", ".") }} RSD</strong>
         </article>
     </div>
 </section>
@@ -46,6 +46,7 @@
 <section class="izvestaj-sekcija">
     <h2>Pregled po izletima</h2>
     {% if izveštaji_po_izletima %}
+    <div class="table-scroll">
     <table class="izvestaj-tabela">
         <thead>
             <tr>
@@ -61,14 +62,32 @@
             {% for red in izveštaji_po_izletima %}
             <tr>
                 <td>{{ red.naziv }}</td>
-                <td>{{ red.status }}</td>
+                <td>
+                    {% if red.status == "U pripremi" %}
+                    <span class="status-badge status-draft">U pripremi</span>
+                    {% elif red.status == "Objavljen" %}
+                    <span class="status-badge status-confirmed">Objavljen</span>
+                    {% elif red.status == "Otkazan" %}
+                    <span class="status-badge status-canceled">Otkazan</span>
+                    {% elif red.status == "Realizovan" %}
+                    <span class="status-badge status-realized">Realizovan</span>
+                    {% else %}
+                    <span class="status-badge">{{ red.status }}</span>
+                    {% endif %}
+                </td>
                 <td>{{ red.aktivni_ucesnici }}</td>
                 <td>{{ red.kapacitet }}</td>
-                <td>{{ red.popunjenost }}</td>
+                <td class="fill-cell">
+                    <span class="fill-label">{{ red.popunjenost }}</span>
+                    <span class="progress-track" aria-hidden="true">
+                        <span class="progress-fill" style="width: {{ red.popunjenost }}"></span>
+                    </span>
+                </td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
+    </div>
     {% else %}
     <p>Nema izleta za prikaz.</p>
     {% endif %}

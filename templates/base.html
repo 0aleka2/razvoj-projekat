@@ -7,31 +7,40 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    <main>
-        <nav>
-            <a href="{{ url_for('index') }}">Početna</a>
-            <!-- Linkovi se menjaju prema tome da li je korisnik prijavljen i kojoj ulozi pripada. -->
-            {% if session.get('korisnik_id') %}
-                {% if session.get('id_uloge') == 1 %}
-                <span>{{ session.get('ime') }} (Član)</span>
-                    <a href="{{ url_for('clan_izleti') }}">Izleti</a>
-                    <a href="{{ url_for('clan_moje_prijave') }}">Moje prijave</a>
-                {% elif session.get('id_uloge') == 2 %}
-                <span>{{ session.get('ime') }} (Organizator)</span>
-                    <a href="{{ url_for('admin_izleti') }}">Upravljanje izletima</a>
-                    <a href="{{ url_for('admin_izvestaji') }}">Izveštaji</a>
-                {% endif %}
-                <a href="{{ url_for('logout') }}">Odjava</a>
-            {% else %}
-                <a href="{{ url_for('login') }}">Prijavljivanje</a>
-                <a href="{{ url_for('register') }}">Registracija</a>
-            {% endif %}
-        </nav>
+    <header class="site-header">
+        <nav class="navbar" aria-label="Glavna navigacija">
+            <a class="brand" href="{{ url_for('index') }}">
+                Planinarsko društvo
+            </a>
 
-        <!-- Prikaz svih poruka koje rute dodaju pomoću flash(). -->
+            <!-- Navigacija prikazuje linkove prema ulozi prijavljenog korisnika. -->
+            <div class="nav-links">
+                {% if session.get('korisnik_id') %}
+                    {% if session.get('id_uloge') == 1 %}
+                        <a href="{{ url_for('clan_izleti') }}">Izleti</a>
+                        <a href="{{ url_for('clan_moje_prijave') }}">Moje prijave</a>
+                        <span class="user-name">{{ session.get('ime') }}</span>
+                    {% elif session.get('id_uloge') == 2 %}
+                        <a href="{{ url_for('admin_izleti') }}">Izleti</a>
+                        <a href="{{ url_for('admin_izvestaji') }}">Izveštaji</a>
+                        <span class="user-name">{{ session.get('ime') }}</span>
+                    {% endif %}
+                    <a class="nav-action" href="{{ url_for('logout') }}">Odjava</a>
+                {% else %}
+                    <a href="{{ url_for('login') }}">Prijava</a>
+                    <a class="nav-action" href="{{ url_for('register') }}">Registracija</a>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+
+    <main class="page-container">
+        <!-- Flash poruke su posebno istaknute prema tipu operacije. -->
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% for category, message in messages %}
-                <p class="{{ category }}">{{ message }}</p>
+                <div class="flash-message {% if category == 'error' %}flash-error{% else %}flash-success{% endif %}">
+                    {{ message }}
+                </div>
             {% endfor %}
         {% endwith %}
 

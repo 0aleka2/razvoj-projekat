@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
+<section class="form-card">
 <h1>{% if is_edit %}Izmena izleta{% else %}Novi izlet{% endif %}</h1>
 
 <!-- Prikaz svih grešaka vraćenih nakon serverske validacije. -->
@@ -9,62 +10,77 @@
 {% endfor %}
 
 <!-- Ista forma služi za kreiranje i izmenu; ruta određuje dozvoljene promene. -->
-<form method="post" action="{{ action_url }}">
+<form method="post" action="{{ action_url }}" class="trip-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-    <label for="naziv">Naziv</label>
-    <input id="naziv" name="naziv" type="text"
-           value="{{ form_data.get('naziv', '') }}" required>
-
-    <label for="opis">Opis</label>
-    <textarea id="opis" name="opis" required>{{ form_data.get('opis', '') }}</textarea>
-
-    <div class="polje-grupa">
-        <label for="tezina_rute">Težina rute</label>
-        <select id="tezina_rute" name="tezina_rute" required>
-            <option value="">Izaberi težinu</option>
-            {% for tezina in dozvoljene_tezine %}
-            <option value="{{ tezina }}"
-                    {% if form_data.get('tezina_rute') == tezina %}selected{% endif %}>
-                {{ tezina }}
-            </option>
-            {% endfor %}
-        </select>
+    <div class="form-full">
+        <label for="naziv">Naziv</label>
+        <input id="naziv" name="naziv" type="text"
+               value="{{ form_data.get('naziv', '') }}" required>
     </div>
 
-    <div class="polje-grupa">
-        <label for="id_vodica">Vodič</label>
-        <select id="id_vodica" name="id_vodica" required>
-            <option value="">Izaberi vodiča</option>
-            {% for vodic in vodici %}
-            <option value="{{ vodic.id_vodica }}"
-                    {% if form_data.get('id_vodica')|int == vodic.id_vodica %}selected{% endif %}>
-                {{ vodic.ime }} {{ vodic.prezime }}
-            </option>
-            {% endfor %}
-        </select>
+    <div class="form-full">
+        <label for="opis">Opis</label>
+        <textarea id="opis" name="opis" required>{{ form_data.get('opis', '') }}</textarea>
     </div>
 
-    <label for="lokacija">Lokacija</label>
-    <input id="lokacija" name="lokacija" type="text"
-           value="{{ form_data.get('lokacija', '') }}" required>
+    <div class="form-grid">
+        <div class="polje-grupa">
+            <label for="datum_odrzavanja">Datum održavanja</label>
+            <input id="datum_odrzavanja" name="datum_odrzavanja" type="date"
+                   value="{{ form_data.get('datum_odrzavanja', '') }}" required>
+        </div>
+        <div class="polje-grupa">
+            <label for="lokacija">Lokacija</label>
+            <input id="lokacija" name="lokacija" type="text"
+                   value="{{ form_data.get('lokacija', '') }}" required>
+        </div>
+        <div class="polje-grupa">
+            <label for="tezina_rute">Težina rute</label>
+            <select id="tezina_rute" name="tezina_rute" required>
+                <option value="">Izaberi težinu</option>
+                {% for tezina in dozvoljene_tezine %}
+                <option value="{{ tezina }}"
+                        {% if form_data.get('tezina_rute') == tezina %}selected{% endif %}>
+                    {{ tezina }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="polje-grupa">
+            <label for="cena">Cena (din)</label>
+            <input id="cena" name="cena" type="number" min="1" step="0.01"
+                   value="{{ form_data.get('cena', '') }}"
+                   {% if price_locked %}readonly{% endif %} required>
+        </div>
+        <div class="polje-grupa">
+            <label for="kapacitet">Kapacitet</label>
+            <input id="kapacitet" name="kapacitet" type="number" min="1" step="1"
+                   value="{{ form_data.get('kapacitet', '') }}" required>
+        </div>
+        <div class="polje-grupa">
+            <label for="id_vodica">Vodič</label>
+            <select id="id_vodica" name="id_vodica" required>
+                <option value="">Izaberi vodiča</option>
+                {% for vodic in vodici %}
+                <option value="{{ vodic.id_vodica }}"
+                        {% if form_data.get('id_vodica')|int == vodic.id_vodica %}selected{% endif %}>
+                    {{ vodic.ime }} {{ vodic.prezime }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
 
-    <label for="cena">Cena (din)</label>
-    <!-- Cena se zaključava nakon objavljivanja izleta. -->
-    <input id="cena" name="cena" type="number" min="1" step="0.01"
-           value="{{ form_data.get('cena', '') }}"
-           {% if price_locked %}readonly{% endif %} required>
-
-    <label for="datum_odrzavanja">Datum održavanja</label>
-    <input id="datum_odrzavanja" name="datum_odrzavanja" type="date"
-           value="{{ form_data.get('datum_odrzavanja', '') }}" required>
-
-    <label for="kapacitet">Kapacitet</label>
-    <input id="kapacitet" name="kapacitet" type="number" min="1" step="1"
-           value="{{ form_data.get('kapacitet', '') }}" required>
-
-    <button type="submit">
-        {% if is_edit %}Sačuvaj izmene{% else %}Kreiraj izlet{% endif %}
-    </button>
+    <div class="form-actions">
+        <button class="button button-primary" type="submit">
+            {% if is_edit %}Sačuvaj izmene{% else %}Kreiraj izlet{% endif %}
+        </button>
+        <a class="button button-secondary"
+           href="{% if is_edit %}{{ action_url|replace('/izmena', '') }}{% else %}{{ url_for('admin_izleti') }}{% endif %}">
+            Odustani
+        </a>
+    </div>
 </form>
+</section>
 {% endblock %}

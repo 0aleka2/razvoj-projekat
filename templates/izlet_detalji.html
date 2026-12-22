@@ -1,64 +1,80 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>{{ izlet.naziv }}</h1>
+<section class="trip-detail">
+    <div class="trip-detail-header">
+        <h1>{{ izlet.naziv }}</h1>
+        <p class="detail-status">{{ izlet.status_izleta.naziv_statusa }}</p>
+    </div>
+    <p class="trip-description">{{ izlet.opis }}</p>
 
-<p><strong>Status:</strong> {{ izlet.status_izleta.naziv_statusa }}</p>
-<p><strong>Opis:</strong> {{ izlet.opis }}</p>
-<p><strong>Težina rute:</strong> {{ izlet.tezina_rute }}</p>
-{% if vodic %}
-<p><strong>Vodič:</strong> {{ vodic.ime }} {{ vodic.prezime }}</p>
-{% else %}
-<p><strong>Vodič:</strong> Vodič još nije izabran.</p>
-{% endif %}
-<p><strong>Lokacija:</strong> {{ izlet.lokacija }}</p>
-<p><strong>Cena:</strong> {{ "%.2f"|format(izlet.cena) }} din</p>
-<p><strong>Datum:</strong> {{ izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}</p>
-<p><strong>Kapacitet:</strong> {{ izlet.kapacitet }}</p>
+    <div class="detail-grid">
+        <div><span>Datum</span><strong>{{ izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}</strong></div>
+        <div><span>Lokacija</span><strong>{{ izlet.lokacija }}</strong></div>
+        <div><span>Težina rute</span><strong>{{ izlet.tezina_rute }}</strong></div>
+        <div>
+            <span>Vodič</span>
+            <strong>{% if vodic %}{{ vodic.ime }} {{ vodic.prezime }}{% else %}Nije dodeljen{% endif %}</strong>
+        </div>
+        <div><span>Cena po osobi</span><strong>{{ "{:,.2f}".format(izlet.cena)|replace(",", "§")|replace(".", ",")|replace("§", ".") }} RSD</strong></div>
+        {% if not is_admin %}
+        <div><span>Slobodna mesta</span><strong>{{ slobodna_mesta if slobodna_mesta > 0 else "Popunjeno" }}</strong></div>
+        {% else %}
+        <div><span>Kapacitet</span><strong>{{ izlet.kapacitet }}</strong></div>
+        {% endif %}
+    </div>
 
 {% if is_admin %}
-<!-- Organizator dobija samo akcije dozvoljene prema trenutnom statusu izleta. -->
-<p><a href="{{ url_for('admin_izlet_izmena', id=izlet.id_izleta) }}">
-    Izmeni izlet
-</a></p>
+<div class="admin-action-panel">
+    <div class="admin-action-row">
+        <a class="button button-secondary"
+           href="{{ url_for('admin_izlet_izmena', id=izlet.id_izleta) }}">
+            Izmeni izlet
+        </a>
 
-{% if izlet.status_izleta.naziv_statusa == "U pripremi" %}
-<form method="post"
-      action="{{ url_for('admin_izlet_objavi', id=izlet.id_izleta) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit">Objavi izlet</button>
-</form>
+        {% if izlet.status_izleta.naziv_statusa == "U pripremi" %}
+        <form method="post"
+              action="{{ url_for('admin_izlet_objavi', id=izlet.id_izleta) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="button button-primary" type="submit">Objavi izlet</button>
+        </form>
 
-<p><a href="{{ url_for('admin_izlet_brisanje', id=izlet.id_izleta) }}">
-    Obriši izlet
-</a></p>
-{% endif %}
+        <a class="button button-danger"
+           href="{{ url_for('admin_izlet_brisanje', id=izlet.id_izleta) }}">
+            Obriši izlet
+        </a>
+        {% endif %}
 
-{% if izlet.status_izleta.naziv_statusa == "Objavljen" %}
-<form method="post"
-      action="{{ url_for('admin_izlet_otkazi', id=izlet.id_izleta) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit">Otkaži izlet</button>
-</form>
+        {% if izlet.status_izleta.naziv_statusa == "Objavljen" %}
+        <form method="post"
+              action="{{ url_for('admin_izlet_realizuj', id=izlet.id_izleta) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="button button-secondary" type="submit">Označi realizovan</button>
+        </form>
 
-<form method="post"
-      action="{{ url_for('admin_izlet_realizuj', id=izlet.id_izleta) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit">Označi kao realizovan</button>
-</form>
-{% endif %}
-
-<p><a href="{{ url_for('admin_izleti') }}">Nazad na listu</a></p>
+        <form method="post"
+              action="{{ url_for('admin_izlet_otkazi', id=izlet.id_izleta) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="button button-danger" type="submit">Otkaži izlet</button>
+        </form>
+        {% endif %}
+    </div>
+    <p><a class="text-link" href="{{ url_for('admin_izleti') }}">Nazad na listu</a></p>
+</div>
 {% else %}
 <!-- Član može da se prijavi samo kada ima slobodnih mesta -->
 {% if slobodna_mesta > 0 %}
-<p><strong>Slobodna mesta:</strong> {{ slobodna_mesta }}</p>
-<p><a href="{{ url_for('clan_izlet_prijava', id=izlet.id_izleta) }}">
-    Prijavi učesnike
-</a></p>
+<div class="detail-actions detail-actions-member">
+    <a class="button button-primary"
+       href="{{ url_for('clan_izlet_prijava', id=izlet.id_izleta) }}">
+        Prijavi se
+    </a>
+    <a class="text-link" href="{{ url_for('clan_izleti') }}">Nazad na izlete</a>
+</div>
 {% else %}
-<p><strong>Popunjeno</strong></p>
+<p class="availability-empty"><strong>Izlet je popunjen</strong></p>
+<p><a class="text-link" href="{{ url_for('clan_izleti') }}">Nazad na izlete</a></p>
 {% endif %}
-<p><a href="{{ url_for('clan_izleti') }}">Nazad na objavljene izlete</a></p>
 {% endif %}
+</section>
 {% endblock %}

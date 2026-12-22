@@ -1,17 +1,19 @@
 {% extends "base.html" %}
 
 {% block content %}
+<section class="confirmation-card">
 <h1>Potvrda plaćanja</h1>
 
-<p><strong>Izlet:</strong> {{ prijava.izlet.naziv }}</p>
-<p><strong>Datum održavanja:</strong>
-    {{ prijava.izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}
-</p>
-<p><strong>Broj učesnika:</strong> {{ prijava.broj_ucesnika }}</p>
-<p><strong>Cena po učesniku:</strong>
-    {{ "%.2f"|format(prijava.izlet.cena) }} RSD
-</p>
-<p><strong>Ukupan iznos:</strong> {{ "%.2f"|format(iznos) }} RSD</p>
+<div class="confirmation-details">
+    <div><span>Izlet</span><strong>{{ prijava.izlet.naziv }}</strong></div>
+    <div><span>Datum održavanja</span><strong>{{ prijava.izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}</strong></div>
+    <div><span>Broj učesnika</span><strong>{{ prijava.broj_ucesnika }}</strong></div>
+    <div><span>Cena po učesniku</span><strong>{{ "{:,.2f}".format(prijava.izlet.cena)|replace(",", "§")|replace(".", ",")|replace("§", ".") }} RSD</strong></div>
+</div>
+<div class="payment-total">
+    <span>Ukupan iznos</span>
+    <strong>{{ "{:,.2f}".format(iznos)|replace(",", "§")|replace(".", ",")|replace("§", ".") }} RSD</strong>
+</div>
 <p>Plaćanje je simulirano. Podaci kartice nisu potrebni.</p>
 
 <!-- Iznos se ne šalje iz forme; server ga ponovo računa iz baze. -->
@@ -22,4 +24,5 @@
 </form>
 
 <p><a href="{{ url_for('clan_moje_prijave') }}">Nazad na moje prijave</a></p>
+</section>
 {% endblock %}

@@ -1,7 +1,20 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>Dobro došli, {{ session.get('ime') }}!</h1>
-<p><a href="{{ url_for('clan_izleti') }}">Pregled objavljenih izleta</a></p>
-<p><a href="{{ url_for('clan_moje_prijave') }}">Moje prijave</a></p>
+<section class="member-welcome">
+    <h1>Dobro došli, {{ session.get('ime') }}!</h1>
+</section>
+
+<section class="member-action-grid" aria-label="Članske stranice">
+    <a class="member-action-card" href="{{ url_for('clan_izleti') }}">
+        <h2>Izleti</h2>
+        <p>Pregledajte dostupne planinarske izlete.</p>
+        <span class="card-link">Otvori izlete</span>
+    </a>
+    <a class="member-action-card" href="{{ url_for('clan_moje_prijave') }}">
+        <h2>Moje prijave</h2>
+        <p>Pratite prijave, plaćanja i otkazivanja.</p>
+        <span class="card-link">Otvori prijave</span>
+    </a>
+</section>
 {% endblock %}

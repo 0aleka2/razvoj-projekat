@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Moje prijave</h1>
 
-<form method="get" class="filter-form">
+<form method="get" class="filter-panel">
     <div class="polje-grupa">
         <label for="naziv">Pretraži izlete</label>
         <input id="naziv" name="naziv" type="text"
@@ -29,73 +29,94 @@
 </form>
 
 <!-- Lista sadrži isključivo prijave koje pripadaju prijavljenom članu -->
-{% for prijava in prijave %}
-<article class="lista-stavka">
-    <h2>{{ prijava.izlet.naziv }}</h2>
-    <p>Datum izleta:
-        {{ prijava.izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}
-    </p>
-    <p>Datum prijave:
-        {{ prijava.datum_prijave.strftime("%d.%m.%Y") }}
-    </p>
-    <p>Broj učesnika: {{ prijava.broj_ucesnika }}</p>
-
-    <h3>Učesnici</h3>
-    <ul>
-        <!-- Imena se učitavaju iz veze između prijave i učesnika. -->
-        {% for ucesnik in prijava.ucesnici %}
-        <li>{{ ucesnik.ime }} {{ ucesnik.prezime }}</li>
-        {% endfor %}
-    </ul>
-
-    <p>Status: {{ prijava.status_prijave.naziv_statusa }}</p>
-    <p>Datum otkazivanja:
-        {% if prijava.id_statusa_prijave == 3 and prijava.datum_otkazivanja %}
-            {{ prijava.datum_otkazivanja.strftime("%d.%m.%Y") }}
-        {% else %}
-            -
-        {% endif %}
-    </p>
-    {% if prijava.status_prijave.naziv_statusa == "Otkazan" %}
-    <!-- Model ne čuva pouzdan uzrok otkazivanja, pa prikaz ostaje neutralan. -->
-    <p>Otkazana prijava. Status izleta: {{ prijava.izlet.status_izleta.naziv_statusa }}.</p>
-    {% endif %}
-    {% set uplata = uplata_statusi[prijava.id_prijave] %}
-    {% if uplata %}
-    <!-- Prikaz postojeće uspešne uplate i rezultata refundacije -->
-    <p>Status plaćanja: {{ uplata.status_uplate.naziv_statusa }}</p>
-    {% if uplata.status_ref.naziv_statusa == "Izvršena" %}
-    <p>Status refundacije: Refundirano</p>
-    {% elif prijava.status_prijave.naziv_statusa == "Otkazan" %}
-    <p>Status refundacije: Otkazano bez povraćaja novca</p>
-    {% else %}
-    <p>Status refundacije: {{ uplata.status_ref.naziv_statusa }}</p>
-    {% endif %}
-    {% endif %}
-    <p>Ukupno za plaćanje:
-        {{ "%.2f"|format(prijava.izlet.cena * prijava.broj_ucesnika) }} din
-    </p>
-
-    <!-- Plaćanje je dostupno samo za prijavu na čekanju na objavljenom izletu -->
-    {% if prijava.status_prijave.naziv_statusa == "Na čekanju plaćanja"
-          and prijava.izlet.status_izleta.naziv_statusa == "Objavljen" %}
-    <p>
-        <a href="{{ url_for('clan_prijava_placanje', id=prijava.id_prijave) }}">
-            Plati
-        </a>
-    </p>
-    {% endif %}
-
-    <!-- Samo aktivna prijava na objavljenom i budućem izletu može se otkazati -->
-    {% if prijava.id_prijave in moze_se_otkazati %}
-    <p>
-        <a href="{{ url_for('clan_prijava_otkazivanje', id=prijava.id_prijave) }}">
-            Otkaži prijavu
-        </a>
-    </p>
-    {% endif %}
-</article>
+{% if prijave %}
+<div class="table-scroll">
+<table class="reservations-table">
+    <thead>
+        <tr>
+            <th>Izlet i datum</th>
+            <th>Učesnici</th>
+            <th>Status prijave</th>
+            <th>Datum otkazivanja</th>
+            <th>Plaćanje i refundacija</th>
+            <th>Ukupno</th>
+            <th>Akcije</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for prijava in prijave %}
+        {% set uplata = uplata_statusi[prijava.id_prijave] %}
+        <tr>
+            <td>
+                <strong>{{ prijava.izlet.naziv }}</strong><br>
+                {{ prijava.izlet.datum_odrzavanja.strftime("%d.%m.%Y") }}
+            </td>
+            <td>
+                {% if prijava.broj_ucesnika == 1 %}
+                    1 učesnik
+                {% else %}
+                    {{ prijava.broj_ucesnika }} učesnika
+                {% endif %}
+                <div class="participant-names">
+                    {% for ucesnik in prijava.ucesnici %}
+                    {{ ucesnik.ime }} {{ ucesnik.prezime }}{% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                </div>
+            </td>
+            <td>
+                {% if prijava.id_statusa_prijave == 1 %}
+                <span class="status-badge status-pending">Na čekanju plaćanja</span>
+                {% elif prijava.id_statusa_prijave == 2 %}
+                <span class="status-badge status-confirmed">Prijavljen</span>
+                {% else %}
+                <span class="status-badge status-canceled">Otkazan</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if prijava.id_statusa_prijave == 3 and prijava.datum_otkazivanja %}
+                    {{ prijava.datum_otkazivanja.strftime("%d.%m.%Y") }}
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+            <td>
+                {% if uplata %}
+                <div class="payment-status-stack">
+                    <span class="status-badge status-confirmed">Uplaćeno</span>
+                    {% if uplata.status_ref.naziv_statusa == "Izvršena" %}
+                    <span class="status-badge status-refunded">Refundirano</span>
+                    {% elif prijava.id_statusa_prijave == 3 %}
+                    <span class="status-badge status-no-refund">Bez povraćaja</span>
+                    {% endif %}
+                </div>
+                {% else %}
+                <span class="status-badge status-pending">Nije plaćeno</span>
+                {% endif %}
+            </td>
+            <td class="amount-cell">
+                {{ "{:,.2f}".format(prijava.izlet.cena * prijava.broj_ucesnika)|replace(",", "§")|replace(".", ",")|replace("§", ".") }} RSD
+            </td>
+            <td class="reservation-actions">
+                {% if prijava.id_statusa_prijave == 1
+                      and prijava.izlet.id_statusa_izleta == 2 %}
+                <a class="button button-primary button-small"
+                   href="{{ url_for('clan_prijava_placanje', id=prijava.id_prijave) }}">
+                    Plati
+                </a>
+                {% endif %}
+                {% if prijava.id_prijave in moze_se_otkazati %}
+                <a class="button button-danger button-small"
+                   href="{{ url_for('clan_prijava_otkazivanje', id=prijava.id_prijave) }}">
+                    Otkaži
+                </a>
+                {% endif %}
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
 {% else %}
 <p>Nema prijava koje odgovaraju zadatim kriterijumima.</p>
-{% endfor %}
+{% endif %}
 {% endblock %}

@@ -1,16 +1,19 @@
 {% extends "base.html" %}
 
 {% block content %}
+<section class="confirmation-card destructive-card">
 <h1>Brisanje izleta</h1>
-<p>Da li želite da obrišete izlet „{{ izlet.naziv }}”?</p>
+<p>Izlet <strong>„{{ izlet.naziv }}”</strong> biće trajno uklonjen iz sistema.</p>
+<p class="warning-text">Brisanje izleta neće biti moguće ako izlet ima povezane prijave ili status koji ga sprečava.</p>
 
 <!-- Brisanje se potvrđuje zasebnim POST zahtevom sa CSRF zaštitom. -->
-<form method="post" action="{{ action_url }}">
+<form method="post" action="{{ action_url }}" class="confirmation-actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit">Obriši izlet</button>
+    <button class="button button-danger" type="submit">Obriši izlet</button>
+    <a class="button button-secondary"
+       href="{{ url_for('admin_izlet_detalji', id=izlet.id_izleta) }}">
+        Odustani
+    </a>
 </form>
-
-<p><a href="{{ url_for('admin_izlet_detalji', id=izlet.id_izleta) }}">
-    Odustani
-</a></p>
+</section>
 {% endblock %}

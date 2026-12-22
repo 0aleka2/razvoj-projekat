@@ -1,18 +1,29 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>Dobro došli ponovo</h1>
+<section class="auth-card">
+    <h1>Prijava</h1>
+    <p class="auth-intro">Prijavite se na svoj nalog.</p>
 
-<!-- Forma šalje podatke za prijavu uz CSRF token. -->
-<form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <!-- Forma zadržava postojeće polja i CSRF zaštitu. -->
+    <form method="post" class="auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-    <label for="email">Email</label>
-    <input id="email" name="email" type="email" required>
+        <div class="polje-grupa">
+            <label for="email">Email adresa</label>
+            <input id="email" name="email" type="email" required>
+        </div>
 
-    <label for="lozinka">Lozinka</label>
-    <input id="lozinka" name="lozinka" type="password" required>
+        <div class="polje-grupa">
+            <label for="lozinka">Lozinka</label>
+            <input id="lozinka" name="lozinka" type="password" required>
+        </div>
 
-    <button type="submit">Prijavi se</button>
-</form>
+        <button class="button button-primary auth-submit" type="submit">Prijavi se</button>
+    </form>
+
+    <p class="auth-link">Nemate nalog?
+        <a href="{{ url_for('register') }}">Registrujte se</a>
+    </p>
+</section>
 {% endblock %}
