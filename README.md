@@ -45,65 +45,42 @@ CRUD operacije realizovane su nad izletima. Fizičko brisanje je dozvoljeno samo
 
 ## Instalacija i pokretanje
 
-Za pokretanje su potrebni Python 3.13 i pip. Git je potreban ako se projekat preuzima kloniranjem repozitorijuma.
+Preduslovi: Python 3.12 ili 3.13 i Git.
 
 ### 1. Preuzimanje projekta
 
-Klonirati repozitorijum sa GitHub-a ili izabrati **Code → Download ZIP** i raspakovati arhivu. U terminalu ili VS Code-u otvoriti korenski direktorijum projekta, u kome se nalaze `app.py` i `requirements.txt`.
+Kopirati HTTPS adresu repozitorijuma sa GitHuba i u PowerShellu izvršiti:
 
-### 2. Kreiranje virtuelnog okruženja i instalacija zavisnosti
+```powershell
+git clone "ADRESA_REPOZITORIJUMA"
+cd razvoj-projekat
+```
 
-U Windows PowerShell terminalu izvršiti:
+### 2. Instalacija zavisnosti
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Komande koriste Python iz virtuelnog okruženja direktno, pa nije potrebna promena PowerShell pravila za aktiviranje skripti.
-
-Ukoliko se želi aktivirati okruženje, može se koristiti:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-### 3. Baza podataka i početni podaci
-
-Repozitorijum sadrži već pripremljenu SQLite bazu:
-
-`instance/planinarsko_drustvo.db`
-
-Baza sadrži početne uloge, statuse, vodiče, demonstracione korisnike, izlete, prijave, učesnike i uplate. Nije potrebno ručno kreirati tabele, unositi početne podatke ili praviti nalog organizatora putem terminala. Fajl baze treba zadržati na navedenoj putanji.
-
-Promene koje se izvrše u aplikaciji čuvaju se u lokalnoj kopiji baze i ostaju sačuvane nakon ponovnog pokretanja. Za vraćanje početnog demonstracionog stanja može se koristiti originalni fajl baze iz repozitorijuma.
-
-### 4. Pokretanje aplikacije
-
-U korenskom direktorijumu izvršiti:
+### 3. Pokretanje aplikacije
 
 ```powershell
 .\.venv\Scripts\python.exe app.py
 ```
 
-Ako je virtuelno okruženje već aktivirano, dovoljno je:
+### 4. Otvaranje aplikacije
 
-```powershell
-python app.py
-```
-
-Aplikaciju otvoriti u veb pregledaču na adresi [http://127.0.0.1:5000](http://127.0.0.1:5000).
-
-Za zaustavljanje servera pritisnuti Ctrl+C u terminalu.
+U pretraživaču otvoriti [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
 ### 5. Demonstracioni nalozi
 
-| Uloga | Email | Demonstraciona lozinka |
+| Uloga | Email | Lozinka |
 | --- | --- | --- |
 | Organizator | organizator@gmail.com | admin123 |
 | Član | clan@example.com | clan123 |
 
-Novi članski nalog može se napraviti i preko forme za registraciju. Navedene pristupne vrednosti namenjene su isključivo lokalnoj studentskoj demonstraciji; nisu produkcioni nalozi.
+Baza podataka je već pripremljena i nalazi se u repozitorijumu na putanji `instance/planinarsko_drustvo.db`.
 
 ## Povezanost procesa sa modelom i aplikacijom
 
